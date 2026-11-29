@@ -200,6 +200,9 @@ def main():
         log('讀名單失敗', d)
         return 1
     today = d.get('today') or datetime.now(TW).strftime('%Y-%m-%d')
+    if d.get('done') and os.getenv('FORCE') != '1':
+        log('今天的訊號檢查已經做好了，跳過')
+        return 0
     stocks = d['stocks']
     hold = [s for s in stocks if '持股' in s.get('type', '')]
     rest = sorted([s for s in stocks if s not in hold], key=lambda s: s.get('added', ''), reverse=True)

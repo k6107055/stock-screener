@@ -1155,6 +1155,7 @@ function checkReports() {
   try { if (prop('CLEANUP_DAY') !== today()) { prop('CLEANUP_DAY', today()); cleanupProps(); } } catch (e) { console.warn('清理暫存失敗：' + e); }
   try { autoRoutineTest(); } catch (e) { console.warn('立即寫報告自動測試失敗：' + e); }   // v2.22 新版生效後自動測一次
   try { patchInstantInstr(); } catch (e) { console.warn('立即版規則補丁失敗：' + e); }    // v2.25 立即版也讀固定成本槓桿補充規則
+  try { sigDispatch(); } catch (e) { console.warn('論點週檢查觸發失敗：' + e); }          // v2.26 週日 18:00 由這裡叫 GitHub（GitHub 自己的排程常跳過）
   if (prop('ACTIVE_JOBS') !== '1') return;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return;
@@ -4257,7 +4258,7 @@ function fetchXPostFull(url) {
 
 
 // v2.14 一鍵更新改由「啟動程式」（Apps Script 裡的 Code.gs）負責；這份主程式放在 GitHub 的 gas/Code.gs
-const APP_VERSION = 'v2.25';
+const APP_VERSION = 'v2.26';
 
 // ===== v2.13 清理暫存屬性（指令碼屬性超過 50 個時，畫面會變唯讀）=====
 function cleanupProps() {
@@ -4673,7 +4674,9 @@ function sigIn(p) {
     const f = best[x.code]; if (!f) return;
     try { lists[x.code] = JSON.parse(f.getBlob().getDataAsString('UTF-8')); } catch (e) { /* 壞檔就當沒有 */ }
   });
-  return { ok: true, today: Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd'), stocks: stocks, lists: lists };
+  const todayName = '訊號檢查_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd');
+  const done = DriveApp.getFolderById(SIG_FOLDER).getFilesByName(todayName).hasNext();   // 今天已經做好了 → Python 直接跳過
+  return { ok: true, today: Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd'), done: done, stocks: stocks, lists: lists };
 }
 function sigOut(p, body) {
   if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
@@ -4684,4 +4687,30 @@ function sigOut(p, body) {
   while (old.hasNext()) old.next().setTrashed(true);   // 同一天重跑就蓋掉
   const f = folder.createFile(name, JSON.stringify({ date: body.date, stocks: body.stocks }), MimeType.PLAIN_TEXT);
   return { ok: true, id: f.getId(), n: body.stocks.length };
+}
+
+// v2.26 週日 18:00～18:30 叫 GitHub 跑「論點訊號週檢查（Gemini）」一次（用指令碼屬性的 GITHUB_TOKEN；權限不夠就留紀錄，GitHub 18:40 自己的排程和 Claude 19:31 會補）
+function sigDispatch() {
+  if (!prop('SIG_TOKEN_TEST')) {   // 新版第一次跑：叫 GitHub 跑一次「快速診斷」，確認金鑰有觸發權限（結果記在 SIG_TOKEN_TEST）
+    const t = ghDispatchSig('1');
+    prop('SIG_TOKEN_TEST', Utilities.formatDate(new Date(), TZ, 'MM/dd HH:mm') + ' ' + t);
+  }
+  const now = new Date(), wd = Utilities.formatDate(now, TZ, 'u'), hm = Number(Utilities.formatDate(now, TZ, 'HHmm'));
+  if (wd !== '7' || hm < 1800 || hm > 1830) return;
+  const day = Utilities.formatDate(now, TZ, 'yyyyMMdd');
+  if (prop('SIG_DISPATCH') === day) return;
+  prop('SIG_DISPATCH', day);
+  const res = ghDispatchSig('0');
+  prop('SIG_DISPATCH_RESULT', day + ' ' + res);
+  if (res.indexOf('204') !== 0) console.warn('觸發論點週檢查失敗：' + res);
+}
+function ghDispatchSig(diag) {
+  const tk = prop('GITHUB_TOKEN'), repo = prop('GITHUB_REPO') || 'k6107055/stock-screener';
+  if (!tk) return 'no-token';
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + repo + '/actions/workflows/sig.yml/dispatches', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + tk, Accept: 'application/vnd.github+json', 'User-Agent': 'stock-file-helper' },
+    payload: JSON.stringify({ ref: 'main', inputs: { diag: diag } })
+  });
+  return r.getResponseCode() + ' ' + r.getContentText().slice(0, 120);
 }

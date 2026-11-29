@@ -2,8 +2,8 @@ name: 論點訊號週檢查（Gemini）
 
 on:
   schedule:
-    # 每週日台灣時間 18:10（GitHub 排程常延遲，提早跑，20:00 推播前一定完成）
-    - cron: '10 10 * * 0'
+    # 主力：小幫手 Apps Script 週日 18:00 觸發；這裡是第二道保險（台灣時間 18:40，今天做過就自動跳過）
+    - cron: '40 10 * * 0'
   workflow_dispatch:
     inputs:
       diag:
