@@ -17,6 +17,7 @@ G = 'https://generativelanguage.googleapis.com'
 KEY = os.getenv('GEMINI_API_KEY', '').strip()
 GAS, GKEY = os.getenv('GAS_URL', '').strip(), os.getenv('GAS_KEY', '').strip()
 MAX_STOCKS = 15
+DEADLINE = time.time() + 25 * 60   # 整體最多 25 分鐘，時間到就收工（Claude 19:31 會補）
 TW = timezone(timedelta(hours=8))
 LOG = []
 
@@ -50,29 +51,29 @@ def ask(prompt):
     """叫 Gemini 判斷（新聞由 Python 先抓好放在題目裡；免費金鑰不能用 Gemini 內建搜尋）；回傳 (文字, [], 模型)"""
     body = {'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
             'generationConfig': {'temperature': 0.2, 'maxOutputTokens': 8192, 'responseMimeType': 'application/json'}}
-    for rnd in range(2):
+    for rnd in range(3):
         for m in MODELS:
-            if m in DEAD:
+            if m in DEAD or time.time() > DEADLINE:
                 continue
             try:
-                r = requests.post(f'{G}/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': KEY}, json=body, timeout=300)
+                r = requests.post(f'{G}/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': KEY}, json=body, timeout=90)
             except Exception as e:  # noqa: BLE001
-                log('  連線失敗', m, str(e)[:80])
+                log('  逾時／連線失敗', m, str(e)[:60])
                 continue
             if r.status_code == 200:
                 c = (r.json().get('candidates') or [{}])[0]
                 t = ''.join(p.get('text', '') for p in (c.get('content') or {}).get('parts', []) if not p.get('thought'))
-                gm = c.get('groundingMetadata') or {}
-                src = [{'t': (x.get('web') or {}).get('title', ''), 'u': (x.get('web') or {}).get('uri', '')} for x in gm.get('groundingChunks', []) if x.get('web')]
                 if t.strip():
-                    return t, src, m
+                    return t, [], m
                 log('  空白回應', m, c.get('finishReason'))
                 continue
-            log('  ', m, r.status_code, r.text[:150].replace('\n', ' '))
+            log('  ', m, r.status_code, r.text[:120].replace('\n', ' '))
             if r.status_code in (400, 404) or (r.status_code == 429 and 'limit: 0' in r.text):
                 DEAD.add(m)   # 停用或免費額度是 0 → 這次不再試
-        time.sleep(60)   # 全部忙線／額度用完 → 等一分鐘再整輪試一次
-    raise RuntimeError('所有 Gemini 模型都失敗')
+        if time.time() > DEADLINE:
+            break
+        time.sleep(10)   # 全部忙線 → 等 10 秒再整輪試
+    raise RuntimeError('Gemini 忙線或額度不足')
 
 
 def parse_json(t):
@@ -207,21 +208,30 @@ def main():
     global MODELS
     MODELS = models()
     log('模型順序', MODELS)
-    out, used = [], {}
-    for st in pick:
-        try:
-            tl = d['lists'].get(st['code'])
-            qs = [f"{st['name']} {st['code']}"] + [str(x.get('q'))[:40] for x in find_manual(tl or {})[:2] if x.get('q')] + [f"{st['name']} 法說會"]
-            arts = news(qs)
-            t, gsrc, m = ask(prompt_for(st, tl, today, arts))
-            row = clean(st, parse_json(t), gsrc, arts)
-            used[m] = used.get(m, 0) + 1
-            out.append(row)
-            log(f"✓ {st['code']} {st['name']}：{''.join(s['effect'] for s in row['signals']) or '—'} {row['one']}（{m}）")
-        except Exception as e:  # noqa: BLE001
-            log(f"✗ {st['code']} {st['name']}：{str(e)[:120]}")
-            out.append({'code': st['code'], 'name': st['name'], 'one': '這週查詢失敗', 'signals': [], 'events': []})
-        time.sleep(4)   # 放慢一點，避免撞到每分鐘額度
+    used, rows = {}, {}
+
+    def one(st):
+        if time.time() > DEADLINE:
+            raise RuntimeError('超過時間')
+        tl = d['lists'].get(st['code'])
+        qs = [f"{st['name']} {st['code']}"] + [str(x.get('q'))[:40] for x in find_manual(tl or {})[:2] if x.get('q')] + [f"{st['name']} 法說會"]
+        arts = news(qs)
+        t, gsrc, m = ask(prompt_for(st, tl, today, arts))
+        return clean(st, parse_json(t), gsrc, arts), m
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as ex:   # 同時 3 檔
+        futs = {st['code']: ex.submit(one, st) for st in pick}
+        for st in pick:
+            try:
+                row, m = futs[st['code']].result()
+                used[m] = used.get(m, 0) + 1
+                rows[st['code']] = row
+                log(f"✓ {st['code']} {st['name']}：{''.join(s['effect'] for s in row['signals']) or '—'} {row['one']}（{m}）")
+            except Exception as e:  # noqa: BLE001
+                log(f"✗ {st['code']} {st['name']}：{str(e)[:120]}")
+                rows[st['code']] = {'code': st['code'], 'name': st['name'], 'one': '這週查詢失敗', 'signals': [], 'events': []}
+    out = [rows[st['code']] for st in pick]
     ok_n = sum(used.values())
     if ok_n < max(1, len(pick) // 2):   # 一半以上失敗就不要存（避免蓋掉、推出一堆「查詢失敗」）
         log(f'成功只有 {ok_n}/{len(pick)} 檔，不存檔')
