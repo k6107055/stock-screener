@@ -175,7 +175,21 @@ def clean(st, j, gsrc, arts=()):
     return {'code': st['code'], 'name': st['name'], 'one': cut(j.get('one'), 45), 'signals': sigs, 'events': ev}
 
 
+def diag():
+    """快速診斷：每個模型打一句話，看哪些能用（DIAG=1 時執行）"""
+    for m in models():
+        t0 = time.time()
+        r = requests.post(f'{G}/v1beta/models/{m}:generateContent', headers={'x-goog-api-key': KEY},
+                          json={'contents': [{'parts': [{'text': '回覆 OK'}]}], 'generationConfig': {'maxOutputTokens': 20}}, timeout=60)
+        msg = r.text[:300].replace('\n', ' ') if r.status_code != 200 else 'OK'
+        log(f'診斷 {m}: {r.status_code} {time.time() - t0:.1f}s {msg}')
+    r = requests.get('https://news.google.com/rss/search', params={'q': '台積電 when:7d', 'hl': 'zh-TW', 'gl': 'TW', 'ceid': 'TW:zh-Hant'}, timeout=30)
+    log('診斷 Google 新聞:', r.status_code, r.text.count('<item>'), '則')
+
+
 def main():
+    if os.getenv('DIAG') == '1':
+        diag(); return 0
     if not (KEY and GAS and GKEY):
         log('缺少 GEMINI_API_KEY / GAS_URL / GAS_KEY')
         return 1

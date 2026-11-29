@@ -5,6 +5,11 @@ on:
     # 每週日台灣時間 18:10（GitHub 排程常延遲，提早跑，20:00 推播前一定完成）
     - cron: '10 10 * * 0'
   workflow_dispatch:
+    inputs:
+      diag:
+        description: '只做快速診斷（1＝是）'
+        required: false
+        default: '0'
 
 jobs:
   sig:
@@ -21,3 +26,4 @@ jobs:
           GAS_URL: ${{ secrets.GAS_URL }}
           GAS_KEY: ${{ secrets.GAS_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DIAG: ${{ github.event.inputs.diag }}
