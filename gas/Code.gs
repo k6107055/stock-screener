@@ -1154,6 +1154,7 @@ function checkReports() {
   try { digestTick(); } catch (e) { console.warn('摘要推播失敗：' + e); }
   try { if (prop('CLEANUP_DAY') !== today()) { prop('CLEANUP_DAY', today()); cleanupProps(); } } catch (e) { console.warn('清理暫存失敗：' + e); }
   try { autoRoutineTest(); } catch (e) { console.warn('立即寫報告自動測試失敗：' + e); }   // v2.22 新版生效後自動測一次
+  try { patchInstantInstr(); } catch (e) { console.warn('立即版規則補丁失敗：' + e); }    // v2.25 立即版也讀固定成本槓桿補充規則
   if (prop('ACTIVE_JOBS') !== '1') return;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return;
@@ -1212,20 +1213,54 @@ function autoRoutineTest() {
   else push([text('⚠️ 「立即寫報告」自動測試失敗：' + r.error.slice(0, 120) + '\n報告仍會由每小時排程照常產生。')]);
 }
 
-// 找「已抓取、使用者要求、還沒叫過」的工作 → 叫一次雲端；冷卻中就交給下一次定時檢查（10 分鐘內）補叫
+// v2.25 取代每小時的 Claude 備援排程：Apps Script 每 10 分鐘檢查
+// 「已抓取」的工作：沒叫過 → 立刻叫；叫過 30 分鐘還沒報告 → 再叫（最多 3 次）；3 次都失敗 → LINE 通知一次
+const KICK_RETRY_MIN = 30, KICK_MAX = 3;
 function kickReport() {
   if (!prop('ROUTINE_TOKEN')) return false;
-  const kicked = (prop('ROUTINE_KICKED') || '').split(',').filter(String);
-  const jobs = jobRows(getJobSheet()).filter(function (j) {
-    return j.status === '已抓取' && !isAutoJob(j) && kicked.indexOf(j.id) < 0;
+  let K = {}; try { K = JSON.parse(prop('ROUTINE_KICKS') || '{}'); } catch (e) { K = {}; }   // {工作ID: {n: 次數, t: 最後一次叫的時間, a: 已通知}}
+  (prop('ROUTINE_KICKED') || '').split(',').filter(String).forEach(function (id) { if (!K[id]) K[id] = { n: 1, t: Date.now() }; });   // 舊版紀錄轉過來
+  prop('ROUTINE_KICKED', '');
+  const all = jobRows(getJobSheet()).filter(function (j) { return j.status === '已抓取' && (!isAutoJob(j) || autoReportOn()); });
+  const due = [], gaveUp = [];
+  all.forEach(function (j) {
+    const k = K[j.id];
+    if (!k) return due.push(j);
+    if (Date.now() - k.t < KICK_RETRY_MIN * 60000) return;
+    if (k.n < KICK_MAX) return due.push(j);
+    if (!k.a) gaveUp.push(j);
   });
-  if (!jobs.length) return false;
-  if (Date.now() - Number(prop('ROUTINE_LAST_KICK') || 0) < KICK_GAP_MIN * 60000) return false;
-  const r = fireRoutine(jobs.map(function (j) { return j.id + '｜' + j.code + ' ' + j.name + '｜' + (j.note || ''); }).join('\n'));
-  if (!r.ok) return false;
-  prop('ROUTINE_LAST_KICK', String(Date.now()));
-  prop('ROUTINE_KICKED', kicked.concat(jobs.map(function (j) { return j.id; })).slice(-40).join(','));
-  return true;
+  gaveUp.forEach(function (j) {
+    K[j.id].a = 1;
+    pushJob(j, [text('⚠️ ' + jobLabel(j) + ' 的整合報告叫了雲端 ' + KICK_MAX + ' 次都沒有產生。請到 claude.ai 的排程任務「股票整合報告產生器（API 立即版）」看最近一次執行的錯誤，或傳「報告 ' + j.code + '」重新排一次。')]);
+  });
+  let fired = false;
+  if (due.length && Date.now() - Number(prop('ROUTINE_LAST_KICK') || 0) >= KICK_GAP_MIN * 60000) {
+    const r = fireRoutine(due.map(function (j) { return j.id + '｜' + j.code + ' ' + j.name + '｜' + (j.note || ''); }).join('\n'));
+    if (r.ok) {
+      prop('ROUTINE_LAST_KICK', String(Date.now()));
+      due.forEach(function (j) { const k = K[j.id] || { n: 0 }; K[j.id] = { n: k.n + 1, t: Date.now() }; });
+      fired = true;
+    } else if (Date.now() - Number(prop('ROUTINE_ERR_PUSH') || 0) > 3 * 3600000) {   // 叫不起來 → 馬上告訴使用者（3 小時最多一次）
+      prop('ROUTINE_ERR_PUSH', String(Date.now()));
+      push([text('⚠️ 叫雲端寫整合報告失敗：' + String(r.error).slice(0, 120) + '\n有 ' + due.length + ' 份報告在等。若是金鑰過期，請到 claude.ai 排程任務「API 立即版」重新產生 API 金鑰，再用 LINE 傳「金鑰 新金鑰」。Apps Script 每 10 分鐘會自動再試。')]);
+    }
+  }
+  const live = {}; all.forEach(function (j) { if (K[j.id]) live[j.id] = K[j.id]; });   // 只留還在等的工作
+  prop('ROUTINE_KICKS', JSON.stringify(live));
+  return fired;
+}
+
+// v2.25 立即版讀的規則檔（1KMT…）補一段：有報告要寫時也讀「固定成本槓桿／產能與折舊」補充規則（之前只有每小時版會讀）
+const INSTANT_INSTR = '1KMTOEnD7vUUi1erdrd370LYvFXWDhips', SUPP_INSTR = '1BpRrdByJbJGhzyOp7cu4L4K3tYRe_EoW';
+function patchInstantInstr() {
+  if (prop('INSTR_PATCH') === 'v2.25') return;
+  const f = DriveApp.getFileById(INSTANT_INSTR), t = f.getBlob().getDataAsString('UTF-8');
+  if (t.indexOf('【v2.25 補充規則】') < 0) {
+    f.setContent(t + '\n\n【v2.25 補充規則】只有在第 0 步確定有報告要寫時，才再用 download_file_content 下載 fileId ' + SUPP_INSTR +
+      '（「報告任務指示補充（固定成本槓桿，v2.21，勿刪）.txt」），讀完後和本指示並用，兩者衝突時以補充為準；讀不到補充檔就照本指示寫，報告最後註明「固定成本槓桿補充規則沒讀到」。沒有報告要寫時不要讀補充檔，直接結束。\n');
+  }
+  prop('INSTR_PATCH', 'v2.25');
 }
 
 // 在股票資料夾找「3167_整合報告_yyyyMMdd」且建立時間晚於工作建立時間的 Google 文件
