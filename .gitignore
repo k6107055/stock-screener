@@ -1,3 +1,9 @@
 __pycache__/
 *.pyc
 .env
+
+# Claude 完工檢查（只在本機／這次對話用，不上傳）
+.claude/TASK.md
+.claude/TASK.done.md
+.claude/.state/
+.claude/checks/shots/
