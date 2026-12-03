@@ -1,6 +1,6 @@
 // Atlas：畫面檔存在手機 → 打開瞬間出現；新版在背景更新
-// v35：主畫面改回「先秀手機裡的（0 秒）」，背景抓新版；每次發新版這個檔的版本號會變 → 手機裝好新版後頁面自動重新整理一次
-const V = 'atlas-shell-v35';
+// v36：自選列表去 EPS＋上下切齊＋個股秒開速度優化；每次發新版這個檔的版本號會變 → 手機裝好新版後頁面自動重新整理一次
+const V = 'atlas-shell-v36';
 const SHELL = ['./icon-180.png', './icon-192.png', './lwc-4.1.3.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(async c => {

@@ -16,6 +16,8 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://atlas-quote.k6107055.workers.dev" crossorigin>
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <style>
 :root{
   --bg:#f4f5f7;--card:#fff;--tx:#1d2129;--sub:#6b7280;--line:#e5e7eb;--pri:#2563eb;--pri2:#dbeafe;
@@ -165,18 +167,24 @@ button:active,.ht.rw:active,.row[data-code]:active,.card[id^=go]:active{opacity:
 .donut ul{list-style:none;margin:0;padding:0;flex:1;font-size:13px}
 .donut li{display:flex;align-items:center;gap:6px;padding:2px 0}.donut li i{width:10px;height:10px;border-radius:2px;flex:none}
 .donut li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ht{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;align-items:center;column-gap:6px}
+.ht{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));align-items:center;column-gap:6px}
+.ht>*{min-width:0}
 .ht.hd{font-size:12px;color:var(--sub);padding:6px 0;border-bottom:1px solid var(--line);position:sticky;top:calc(env(safe-area-inset-top) + 58px);background:var(--card);z-index:2}
-.ht.hd button{border:0;background:none;color:inherit;font:inherit;padding:2px 0;text-align:right;width:100%}
+.ht.hd button{border:0;background:none;color:inherit;font:inherit;padding:2px 2px 2px 0;text-align:right;width:100%;white-space:nowrap}
+.ht.hd button .si{display:inline-block;font-size:10px;opacity:.55;margin-right:2px}
 .ht.hd button.on{color:var(--pri);font-weight:600}
+.ht.hd button.on .si{opacity:1}
 .ht.rw{padding:9px 0;border-bottom:1px solid var(--line)}.ht.rw:last-child{border-bottom:0}
-.ht .c{text-align:right;font-variant-numeric:tabular-nums}
+.ht .c{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 2px}
 .ht .c b{font-size:15.5px}
-.ht .nm2{font-weight:600;font-size:15px;line-height:1.2}.ht .cd{font-size:12px;color:var(--sub)}
+.ht .nm2{font-weight:600;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ht .cd{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
 .lu{background:var(--up);color:#fff!important;border-radius:4px;padding:0 3px}.ld{background:var(--down);color:#fff!important;border-radius:4px;padding:0 3px}
-.pk .ht{grid-template-columns:1.2fr .95fr .95fr .95fr}
-.wt{grid-template-columns:1.25fr .95fr .8fr .85fr .8fr}.wt.r4{grid-template-columns:1.25fr .95fr .9fr .9fr .9fr}
-.wt .cd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt .c b{font-size:15px}.wt .c .tn{font-size:14px}
+.pk .ht{grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,.95fr))}
+.wt{grid-template-columns:minmax(0,1.15fr) minmax(0,.92fr) minmax(0,.82fr) minmax(0,.96fr) minmax(0,.80fr);column-gap:4px}
+.wt.r4{grid-template-columns:minmax(0,1.15fr) minmax(0,.92fr) minmax(0,.88fr) minmax(0,.88fr) minmax(0,.88fr);column-gap:4px}
+.wt .cd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt .c b{font-size:15px}.wt .c .tn{font-size:13.5px}
+.wt .c .lu{padding:0;border-radius:3px;box-shadow:0 0 0 2px var(--up)}
+.wt .c .ld{padding:0;border-radius:3px;box-shadow:0 0 0 2px var(--down)}
 .wt.rw.fu .c b,.wt.rw.fd .c b{transition:none}
 label.ck{display:flex;gap:10px;align-items:center;color:var(--tx);font-size:16px;margin:12px 0}label.ck input{width:22px;height:22px}
 .sugg div.sr{padding:9px 10px 9px 14px}
@@ -257,7 +265,7 @@ body:not(.priv) .privhint{display:none}
   #il .art{break-inside:avoid}
   /* 自選清單：多欄排列 */
   #wl .card{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:28px}
-  #wl .card>h3,#wl .card>.btns,#wl .card>.sub,#wl .card>.empty{grid-column:1/-1}
+  #wl .card>h3,#wl .card>#wcs,#wl .card>#wlt,#wl .card>.btns,#wl .card>.sub,#wl .card>.empty{grid-column:1/-1}
   #wl .card>.row{border-top:0;border-bottom:1px solid var(--line)}
   /* 個股頁：左邊報價＋K 線、右邊籌碼／五檔／法人預估 */
   #sd{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);gap:16px;align-items:start}
@@ -374,6 +382,8 @@ const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (n, d) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('zh-TW', {minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 0 : d});
 const fp = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('zh-TW', {maximumFractionDigits: 2});
+const fp2 = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('zh-TW', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fpTick = (n, p) => { if (n == null || isNaN(n)) return '—'; const ref = p != null ? p : Math.abs(n); const d = (Math.round(Math.abs(n) * 100) % 10 !== 0) ? 2 : (ref < 50 ? 2 : ref < 500 ? 1 : 0); return Number(n).toLocaleString('zh-TW', {minimumFractionDigits: d, maximumFractionDigits: d}); };
 const sgn = n => n > 0 ? '+' : '';
 const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
 const vc = (v, ref) => v != null && ref ? cls(v - ref) : '';   // 台股慣例：跟昨收（參考價）比，高於＝紅、低於＝綠
@@ -432,7 +442,7 @@ const FRESH_MS = 60000, INFL = {}, RC = {};
 let MUT = 0, SEQ = 0, RR = null;
 // v2.11：短時間內重複要同一份資料 → 直接用記憶體裡的（同時要的也只發一次）；有寫入（記帳、改清單）就作廢
 const TTL = {kline: 300000, stockMore: 600000, stockMe: 120000, stockFiles: 600000, mopsLive: 60000, homeInfo: 120000, homeFast: 20000,
-  lists: 20000, holdPerf: 600000, stockMap: 3600000, repOf: 300000};
+  lists: 120000, holdPerf: 600000, stockMap: 3600000, repOf: 300000};
 const MC = new Map();
 function call(op, args){
   args = args || {};
@@ -481,25 +491,47 @@ function prefetchAll(){
   const jobs = [['estList', {days: SUB.estDays || 3, mineOnly: !!SUB.estMine}], ['repList', {limit: 60}], ['indList', {offset: 0, limit: 40, q: ''}],
     ['enList', {month: SUB.month || today().slice(0, 7)}], ['txList', {}], ['assets', {}]];
   jobs.forEach(([op, a], i) => setTimeout(async () => { await idle(); const hit = RC[ckey(op, a)] || ls.get('rc_' + ckey(op, a), null); if (!hit || Date.now() - hit.t > FRESH_MS) fetchFresh(op, a).catch(() => {}); }, 300 * i));
-  rawCall('lists').then(d => { LISTS = d; ls.set('lists', d); prefetchStocks(); }).catch(() => {});
-  setTimeout(() => loadCharts().catch(() => {}), 1500);
+  call('lists').then(d => { LISTS = d; ls.set('lists', d); prefetchStocks(); }).catch(() => {});
+  loadCharts().catch(() => {});
   gh('rank.json', 1800000).catch(() => {});
 }
-// v2.31 K 線預抓：持股＋所有自選清單，背景用 Cloudflare 抓好存手機（Cache Storage，容量大），點進去直接畫、不用等網路
-const KC = 'atlas-k1';
+// v2.36 K 線預抓＋觸碰預熱：目前清單最優先用 Cloudflare 預抓（不卡 Apps Script），手指一碰股票就先偷抓即時＋五檔
+const KC = 'atlas-k1', KPREF = new Set(), WARM = {}, LIVEC = {};
+let WARMT = 0;
 async function kcGet(code){ try { const c = await caches.open(KC); const r = await c.match('/k/' + code); return r ? await r.json() : null; } catch(e){ return null; } }
 async function kcPut(code, k){ try { const c = await caches.open(KC); await c.put('/k/' + code, new Response(JSON.stringify({k, d: today()}), {headers: {'Content-Type': 'application/json'}})); } catch(e){} }
-async function prefetchStocks(){
-  const hold = (HOMEF && HOMEF.pf ? HOMEF.pf.hold.map(x => x.code) : (LISTS ? LISTS.hold : [])) || [];
-  const L = LISTS && LISTS.lists.find(l => l.name === SUB.list);
-  const all = LISTS && LISTS.lists ? LISTS.lists.reduce((a, l) => a.concat(l.codes || []), []) : [];
-  const codes = [...new Set(hold.concat(L ? L.codes : [], all))].slice(0, 120);   // 先持股、再目前清單、再其他清單
+async function prefetchWlK(codes, limit){
+  if (!QX() || !codes || !codes.length) return;
   const td = today(), todo = [];
-  for (const c of codes){ const h = await kcGet(c); if (!h || h.d !== td) todo.push(c); }
+  for (const c of codes.slice(0, limit || 24)){ if (KPREF.has(c)) continue; const h = await kcGet(c); if (!h || h.d !== td){ KPREF.add(c); todo.push(c); } }
+  if (!todo.length) return;
   let i = 0;
-  const worker = async () => { while (i < todo.length){ const c = todo[i++]; await idle();   // 你在操作時先停，等空檔再抓
-    try { const d = await call('kline', {code: c}); if (d && d.k) await kcPut(c, d.k); } catch(e){} } };
-  await Promise.all([worker(), worker(), worker()]);   // 同時 3 檔
+  const worker = async () => { while (i < todo.length){ const c = todo[i++];
+    try { const d = await qxCall('kline', {code: c}); if (d && d.k) await kcPut(c, d.k); else KPREF.delete(c); } catch(e){ KPREF.delete(c); } } };
+  await Promise.all([worker(), worker(), worker()]);
+}
+async function prefetchStocks(){
+  const L = LISTS && LISTS.lists.find(l => l.name === SUB.list);
+  const hold = (HOMEF && HOMEF.pf ? HOMEF.pf.hold.map(x => x.code) : (LISTS ? LISTS.hold : [])) || [];
+  const all = LISTS && LISTS.lists ? LISTS.lists.reduce((a, l) => a.concat(l.codes || []), []) : [];
+  const codes = [...new Set((L ? L.codes : []).concat(hold, all))].slice(0, 120);   // 目前清單最優先，再持股與其他清單
+  await prefetchWlK(codes, 120);
+}
+function warmStock(code){
+  if (!code || !QX()) return;
+  loadCharts().catch(() => {});
+  const now = Date.now(), prev = WARM[code];
+  if (prev && now - prev.t < 3500) return;
+  if (now - WARMT < 350) return;
+  WARMT = now;
+  const lp = qxCall('live', {code}).catch(() => null);
+  const kp = kcGet(code).then(h => { if (h && h.d === today() && h.k) return h.k; return qxCall('kline', {code}).then(d => { if (d && d.k){ kcPut(code, d.k); return d.k; } return null; }).catch(() => null); }).catch(() => null);
+  WARM[code] = {t: now, lp, kp};
+}
+async function takeWarmLive(code){
+  const w = WARM[code]; delete WARM[code];
+  if (w && Date.now() - w.t < 4500){ const r = await w.lp; if (r && r.q) return r; }
+  return call('live', {code});
 }
 function pairScreen(msg){
   VIEW = 'pair'; stopLive();
@@ -547,7 +579,7 @@ let VIEW = 'stock', SUB = ls.get('sub', {});
 // ====================== 即時報價引擎（v2.1）======================
 // 一次只跑一個：回來了才排下一次（不會塞車），間隔 2.5 秒；從背景切回來馬上更新；收盤後只抓一次
 const isMkt = () => { const t = new Date(Date.now() + 8 * 3600e3), wd = t.getUTCDay(), hm = t.getUTCHours() * 100 + t.getUTCMinutes(); return wd >= 1 && wd <= 5 && hm >= 830 && hm <= 1335; };
-const LIVE_GAP = 2500;
+const LIVE_GAP = 1800;
 let LJ = null;
 function setLive(fn){ stopLive(); LJ = {fn, timer: null, busy: false, ok: 0, err: 0}; runLive(); }
 function stopLive(){ if (LJ) clearTimeout(LJ.timer); LJ = null; liveBadge(); }
@@ -913,7 +945,10 @@ function bindHome(){
   const gi = $('#goInfo'); if (gi) gi.onclick = () => go('info');
   const ga = $('#goAsset'); if (ga) ga.onclick = () => go('asset');
 }
-function bindCodes(root){ $$('[data-code]', root).forEach(el => el.onclick = e => { if (e.target.closest('a')) return; e.stopPropagation(); go('stock', el.dataset.code); }); bindEst(root); }
+function bindCodes(root){ $$('[data-code]', root).forEach(el => {
+  if (!el.__w){ el.__w = 1; el.addEventListener('pointerdown', () => warmStock(el.dataset.code), {passive: true}); }
+  el.onclick = e => { if (e.target.closest('a')) return; e.stopPropagation(); go('stock', el.dataset.code); };
+}); bindEst(root); }
 // 法人預估的股票 → 打開「這檔的法人上下修紀錄」
 function bindEst(root){ $$('[data-est]', root || document).forEach(el => el.onclick = e => { if (e.target.closest('a')) return; e.stopPropagation(); go('est', el.dataset.est); }); }
 function welcome(){
@@ -1111,12 +1146,12 @@ function wlCell(c, k){
   const x = LISTS.info[c] || {}, v = wlVal(c, k);
   const lu = x.u ? x.p >= x.u : x.c != null && x.c >= 9.4, ld = x.dn ? x.p <= x.dn : x.c != null && x.c <= -9.4;
   const lim = lu ? ' lu' : ld ? ' ld' : '';
-  if (k === 'p') return `<b class="${cls(x.c)}${lim}">${fp(x.p)}</b>`;
+  if (k === 'p') return `<b class="${cls(x.c)}${lim}">${fpTick(x.p, x.p)}</b>`;
   if (v == null) return '<span class="sub">—</span>';
-  if (k === 'chg') return `<span class="${cls(v)} tn">${sgn(v)}${fp(v)}</span>`;   // 公開行情：不用 .m（.m 是金額，隱私模式會遮）
-  if (k === 'c') return `<span class="${cls(v)}${lim} tn">${sgn(v)}${fp(Math.round(v * 100) / 100)}%</span>`;
+  if (k === 'chg') return `<span class="${cls(v)} tn">${sgn(v)}${fpTick(v, x.p)}</span>`;   // 公開行情：不用 .m（.m 是金額，隱私模式會遮）
+  if (k === 'c') return `<span class="${cls(v)}${lim} tn">${sgn(v)}${fp2(Math.round(v * 100) / 100)}%</span>`;
   if (k === 'v') return `<span class="tn">${fmt(v)}</span>`;
-  return pctC(v);
+  return `<span class="${cls(v)} tn">${sgn(v)}${fp2(Math.round(v * 100) / 100)}%</span>`;
 }
 function wlSorted(cur, codes){
   const st = (SUB.ws || {})[cur]; if (!st || !st.k) return codes;
@@ -1127,10 +1162,9 @@ function wlSorted(cur, codes){
 }
 function wlRowsHtml(cur, codes){
   const set = SUB.wc === 'rng' ? 'rng' : 'rt', cols = WCOLS[set], st = (SUB.ws || {})[cur] || {};
-  const hd = `<div class="ht wt hd${set === 'rng' ? ' r4' : ''}"><button data-ws="code" style="text-align:left" class="${st.k === 'code' ? 'on' : ''}">股票${st.k === 'code' ? (st.d < 0 ? ' ▼' : ' ▲') : ''}</button>${cols.map(([k, t]) => `<button data-ws="${k}" class="${st.k === k ? 'on' : ''}">${t}${st.k === k ? (st.d < 0 ? ' ▼' : ' ▲') : ' ⇅'}</button>`).join('')}</div>`;
+  const hd = `<div class="ht wt hd${set === 'rng' ? ' r4' : ''}"><button data-ws="code" style="text-align:left" class="${st.k === 'code' ? 'on' : ''}">股票${st.k === 'code' ? `<span class="si" style="margin:0 0 0 2px">${st.d < 0 ? '▼' : '▲'}</span>` : ''}</button>${cols.map(([k, t]) => `<button data-ws="${k}" class="${st.k === k ? 'on' : ''}"><span class="si">${st.k === k ? (st.d < 0 ? '▼' : '▲') : '⇅'}</span>${t}</button>`).join('')}</div>`;
   const rows = wlSorted(cur, codes).map(c => { const x = LISTS.info[c] || {};
-    const est = x.e ? `・EPS ${fp(x.e.eps)} ${pct(x.e.pct)}` : '';
-    return `<div class="ht wt rw${set === 'rng' ? ' r4' : ''}" data-code="${esc(c)}"><div><div class="nm2">${esc(x.n || sname(c))}</div><div class="cd">${esc(c)}${est}</div></div>${cols.map(([k]) => `<div class="c">${wlCell(c, k)}</div>`).join('')}</div>`; }).join('');
+    return `<div class="ht wt rw${set === 'rng' ? ' r4' : ''}" data-code="${esc(c)}"><div><div class="nm2">${esc(x.n || sname(c))}</div><div class="cd">${esc(c)}</div></div>${cols.map(([k]) => `<div class="c">${wlCell(c, k)}</div>`).join('')}</div>`; }).join('');
   return hd + rows;
 }
 function paintWlRows(moved){
@@ -1147,8 +1181,10 @@ function bindWlTable(cur, codes){
     saveSub(); paintWlRows(); });
 }
 async function loadRng(codes){
-  let n = 0; for (const c of codes){ if (SUB.wc !== 'rng') return; await rngBase(c); if (++n % 4 === 0) paintWlRows(); }
-  paintWlRows();
+  let i = 0, done = 0;
+  const worker = async () => { while (i < codes.length){ if (SUB.wc !== 'rng') return; const c = codes[i++]; await rngBase(c); if (++done % 5 === 0 && SUB.wc === 'rng') paintWlRows(); } };
+  await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+  if (SUB.wc === 'rng') paintWlRows();
 }
 function paintLists(){
   const cur = curList();
@@ -1160,7 +1196,7 @@ function paintLists(){
   const codes = cur === '__hold' ? LISTS.hold : (L ? L.codes : []);
   const editable = cur !== '__hold';
   const row = (c, i) => { const x = LISTS.info[c] || {};
-    return `<div class="row" data-code="${esc(c)}"><div class="l"><div class="nm">${cn(c, x.n)}</div>${x.e ? `<div class="sub">法人預估 ${ymd8(x.e.d)} ${esc(x.e.y)} EPS ${fp(x.e.eps)} ${pct(x.e.pct)}</div>` : ''}</div>
+    return `<div class="row" data-code="${esc(c)}"><div class="l"><div class="nm">${cn(c, x.n)}</div></div>
       ${EDIT && editable ? `<div class="ed">${i ? `<button data-mv="up" title="上移">↑</button>` : ''}${i < codes.length - 1 ? `<button data-mv="down" title="下移">↓</button>` : ''}<button data-rm="1" class="rm" title="移除">✕</button></div>`
         : `<div class="r px"><b>${fp(x.p)}</b><div>${chgBoth(x.p, x.c, x.y)}</div></div>`}</div>`; };
   $('#wl').innerHTML = `<div class="card"><h3>${cur === '__hold' ? '💼 持股（從記帳自動帶入）' : esc(cur)}<span class="sub" id="wlAt" style="font-weight:400">${LISTS.open ? '即時 ' + esc(LISTS.at) : '已收盤'}</span>
@@ -1170,7 +1206,8 @@ function paintLists(){
     ${EDIT && editable && !(L && L.line) ? `<div class="btns" style="margin-top:12px"><button class="btn sm g" id="lrn">改清單名稱</button><button class="btn sm red" id="ldel">刪除這個清單</button></div>` : ''}
     ${L && L.line ? '<div class="sub" style="margin-top:8px">這個清單和 LINE 股票檔案小幫手、選股網站共用</div>' : ''}</div>`;
   if (!EDIT){ bindWlTable(cur, codes); $$('#wcs button').forEach(b => b.onclick = () => { SUB.wc = b.dataset.k; saveSub(); paintLists(); });
-    if (SUB.wc === 'rng') loadRng(codes); }
+    if (SUB.wc === 'rng') loadRng(codes);
+    if (codes.length) prefetchWlK(codes, 24); }
   const e = $('#edit'); if (e) e.onclick = () => { EDIT = !EDIT; paintLists(); };
   $$('#wl [data-mv]').forEach(b => b.onclick = async ev => { ev.stopPropagation(); const c = b.closest('[data-code]').dataset.code; const arr = L.codes, i = arr.indexOf(c), j = b.dataset.mv === 'up' ? i - 1 : i + 1; arr.splice(j, 0, arr.splice(i, 1)[0]); paintLists(); try { await call('listMove', {list: cur, code: c, dir: b.dataset.mv}); ls.set('lists', LISTS); } catch(x){ toast(x.message); refreshLists(); } });
   $$('#wl [data-rm]').forEach(b => b.onclick = async ev => { ev.stopPropagation(); const c = b.closest('[data-code]').dataset.code; L.codes = L.codes.filter(x => x !== c); paintLists(); try { await call('listDel', {list: cur, code: c}); ls.set('lists', LISTS); } catch(x){ toast(x.message); refreshLists(); } });
@@ -1212,52 +1249,76 @@ let LIVE = null, MORE = null;
 // 個股資料存在手機（最多 25 檔，最舊的先丟），再點進來秒開
 function rememberStk(code){
   let ix = ls.get('stkIdx', []).filter(c => c !== code); ix.push(code);
-  while (ix.length > 25){ const c = ix.shift(); try { localStorage.removeItem('ma_stk_' + c); localStorage.removeItem('ma_stkm_' + c); localStorage.removeItem('ma_eh_' + c); } catch(e){} }
+  while (ix.length > 25){ const c = ix.shift(); delete LIVEC[c]; try { localStorage.removeItem('ma_stk_' + c); localStorage.removeItem('ma_stkm_' + c); localStorage.removeItem('ma_eh_' + c); localStorage.removeItem('ma_live_' + c); } catch(e){} }
   ls.set('stkIdx', ix);
 }
 const chipOf = code => GHCHIP[code] || (MORE && MORE.code === code && MORE.chip) || null;
 async function stockDetail(code){
   LIVE = null; STK = null; MORE = null;
+  const mySeq = SEQ;
+  const warmK = WARM[code] && Date.now() - WARM[code].t < 4500 ? WARM[code].kp : null;
   const M = $('#main');
   const cached = ls.get('stk_' + code, null), cm = ls.get('stkm_' + code, null);
+  const clive = LIVEC[code] || ls.get('live_' + code, null);
   $('#ttl').textContent = code + ' ' + ((cached && cached.name) || sname(code));
   smap().catch(() => {});   // 名稱表背景抓，不卡畫面
   M.innerHTML = `<div id="sd"></div>`;
   loadCharts().catch(() => {});
   if (cm && cm.code === code) MORE = cm;
-  // v2.5 一點進來就先畫出整頁：有存過就用存的，沒有就先用自選清單上的價格，K 線那格顯示讀取中
+  // v2.36 一點進來 0 秒先畫：合併自選最新報價＋上次看過的分時與五檔＋手機裡的日 K
   const li = LISTS && LISTS.info && LISTS.info[code];
-  const quick = li && li.p ? {price: li.p, prev: li.c != null ? Math.round(li.p / (1 + li.c / 100) * 100) / 100 : null} : null;
+  const quick = li && li.p ? {price: li.p, prev: li.y || (li.c != null ? Math.round(li.p / (1 + li.c / 100) * 100) / 100 : null), v: li.v, up: li.u, down: li.dn, d: li.d, t: LISTS.at} : null;
+  if (clive && (clive.d === today() || !isMkt())){
+    LIVE = Object.assign({}, clive);
+    if (quick && LIVE.q) LIVE.q = Object.assign({}, LIVE.q, {price: quick.price, v: quick.v != null ? quick.v : LIVE.q.v});
+  }
   const kc = await kcGet(code);   // v2.31 預抓好的 K 線（幾毫秒）
-  const base0 = cached || {code, name: sname(code), q: quick, k: null};
+  if (SEQ !== mySeq || SUB.code !== code) return;
+  const base0 = cached ? Object.assign({}, cached, quick ? {q: Object.assign({}, cached.q || {}, quick)} : {}) : {code, name: sname(code), q: quick, k: null};
   if (kc && kc.k && (!base0.k || kc.d >= (base0.__d || ''))) base0.k = kc.k;
   renderStock(code, base0, true);
   rememberStk(code);
-  // ① 報價：馬上開始，盤中每 2.5 秒跳一次（不等 K 線）
+  // v2.36 分級載入：前 350ms 只讓即時報價＋五檔＋K 線全速跑，下面次要卡片等報價回來或 350ms 後再抓
+  let secDone = false;
+  const loadSecondary = () => {
+    if (secDone || SEQ !== mySeq || SUB.code !== code) return;
+    secDone = true;
+    // ③ 慢的（小幫手、營收、FinMind）另外跑，回來再補上
+    call('stockMore', {code}).then(m => { if (SUB.code !== code) return; MORE = m; ls.set('stkm_' + code, m); renderMore(code);
+      if (!GHCHIP[code] && m.chip && window.LightweightCharts && $('#cc')) drawChips(m.chip); }).catch(e => { if (SUB.code === code && $('#more') && !MORE) $('#more').innerHTML = `<div class="sub" style="padding:0 4px 10px">💡 小幫手資料暫時抓不到：${esc(e.message)}</div>`; });
+    // ④ 我的持股／交易／清單（要開試算表，比較慢，另外跑）
+    call('stockMe', {code}).then(me => { if (VIEW !== 'stock' || SUB.code !== code) return; STK = Object.assign(STK || {}, me); paintMe(code); paintQ(code); }).catch(() => {});
+    // ⑥ 📚 資料：雲端檔案＋公告＋YouTube（各自跑，不卡畫面）
+    loadLib(code);
+  };
+  setTimeout(loadSecondary, 350);
+  // ① 報價：馬上開始（優先吃手指按下時偷跑的資料），盤中每 1.8 秒跳一次
+  let gotLive = false;
   setLive(async () => {
     if (VIEW !== 'stock' || SUB.code !== code) return false;
-    const first = !LIVE;
-    const t = await call(first ? 'live' : 'tick', {code});
+    const first = !gotLive;
+    const t = first ? await takeWarmLive(code) : await call('tick', {code});
     if (VIEW !== 'stock' || SUB.code !== code) return false;
+    gotLive = true;
     const old = LIVE && LIVE.q ? LIVE.q.price : null;
-    LIVE = Object.assign(LIVE || {}, t); paintLive(code, first, old);
+    LIVE = Object.assign(LIVE || {}, t);
+    const snap = {q: LIVE.q, intr: LIVE.intr, open: LIVE.open, at: LIVE.at, d: today()};
+    LIVEC[code] = snap;
+    if (first) ls.set('live_' + code, snap);
+    paintLive(code, first, old);
+    loadSecondary();
     return t.open;
   });
   // ② GitHub 上每天算好的籌碼（官方資料、很快）
   ghChips(code).then(cp => { GHCHIP[code] = cp; if (SUB.code !== code || !window.LightweightCharts || !$('#cc')) return; const e = $('#chiperr'); if (e) e.remove(); drawChips(cp); }).catch(() => {});
-  // ③ 慢的（小幫手、營收、FinMind）另外跑，回來再補上
-  call('stockMore', {code}).then(m => { if (SUB.code !== code) return; MORE = m; ls.set('stkm_' + code, m); renderMore(code);
-    if (!GHCHIP[code] && m.chip && window.LightweightCharts && $('#cc')) drawChips(m.chip); }).catch(e => { if (SUB.code === code && $('#more') && !MORE) $('#more').innerHTML = `<div class="sub" style="padding:0 4px 10px">💡 小幫手資料暫時抓不到：${esc(e.message)}</div>`; });
-  // ④ 我的持股／交易／清單（要開試算表，比較慢，另外跑）
-  call('stockMe', {code}).then(me => { if (VIEW !== 'stock' || SUB.code !== code) return; STK = Object.assign(STK || {}, me); paintMe(code); paintQ(code); }).catch(() => {});
-  // ⑥ 📚 資料：雲端檔案＋公告＋YouTube（各自跑，不卡畫面）
-  loadLib(code);
   // ⑦ 📊 財報：滑到那張卡片才抓
   watchFin(code);
-  // ⑤ K 線（不開試算表，最快）
+  // ⑤ K 線（不開試算表，最快；先吃手指按下時偷跑的結果）
   if (kc && kc.d === today() && kc.k) return;   // 今天抓過了（畫面上已經用它畫好），今天那根由即時報價補
   try {
-    const d = await call('kline', {code, noq: !!LIVE});
+    let d = null;
+    if (warmK){ const wk = await warmK; if (wk) d = {k: wk}; }
+    if (!d) d = await call('kline', {code, noq: !!LIVE});
     if (VIEW !== 'stock' || SUB.code !== code) return;
     if (d && d.k) kcPut(code, d.k);
     STK = Object.assign(STK || {}, d, d.q ? {} : {q: STK && STK.q});
@@ -1685,8 +1746,8 @@ function paintLive(code, first, old){
     morph($('#book'), `<h3>📒 五檔<span class="sub" style="font-weight:400">${LIVE.open ? '即時 ' + esc(q.t || '') : '收盤'}</span></h3><table class="bk"><tr><th>買量</th><th>買價</th><th>賣價</th><th>賣量</th></tr>${rows}</table>`);
   } else if ($('#book')) $('#book').innerHTML = `<h3>📒 五檔</h3><div class="sub">${LIVE.open ? '這檔目前沒有五檔資料' : '收盤後沒有五檔，開盤時間會即時更新'}</div>`;
   if (STK && STK.my && STK.my.shares && $('#mypl')) $('#mypl').innerHTML = money(Math.round(q.price * STK.my.shares - STK.my.cost));
-  if (first) { if (SUB.kt === 'intr') drawMain(code); }
-  else if (SUB.kt === 'intr' && KSER && LIVE.q.traded){ try { KSER.update({time: Math.floor(Date.now() / 1000) + 8 * 3600, value: q.price}); } catch(e){} }
+  if (first && ktNow() === 'intr') drawMain(code);
+  else if (!first && ktNow() === 'intr' && KSER && LIVE.q.traded){ try { KSER.update({time: Math.floor(Date.now() / 1000) + 8 * 3600, value: q.price}); } catch(e){} }
   else if (ktNow() === 'd' && KCS && KLAST && q.d && q.price && q.traded){   // 日K 最後一根跟著跳
     const td = q.d.slice(0, 4) + '-' + q.d.slice(4, 6) + '-' + q.d.slice(6);
     if (td >= KLAST.time){ const b = td === KLAST.time ? KLAST : {time: td, open: q.o || q.price, high: q.price, low: q.price, close: q.price};
@@ -2245,11 +2306,11 @@ function morph(el, html){ if (!el) return; if (!el.firstChild){ el.innerHTML = h
 let QXBAD = 0;
 const QX_DEF = 'https://atlas-quote.k6107055.workers.dev';   // v2.18 報價加速（Cloudflare 台灣機房）預設開啟；⚙️ 可以改或清空
 const QX = () => { const v = ls.get('qx', null); return (v === null || v === '' ? QX_DEF : v === 'off' ? '' : v).replace(/\/+$/, ''); };   // 要關掉就在 ⚙️ 填 off
-// v2.30：逾時 1.5 秒（K 線 4 秒）；連續失敗 3 次才暫停 15 秒，其餘只有失敗的那一筆退回 Apps Script
+// v2.36：適度放寬逾時（2.8 秒／即時 3.5 秒／K 線 5.5 秒），避免小抖動被踢去慢速 Apps Script；連續失敗 3 次才暫停 15 秒
 let QXFAIL = 0;
 async function qxGet(path, tag, ms){
   const u = QX(); if (!u || QXBAD > Date.now()) return null;
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms || 1500), t0 = Date.now();
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms || 2800), t0 = Date.now();
   try {
     const r = await fetch(u + path, {signal: ctl.signal, cache: 'no-store'});
     if (!r.ok) throw new Error(r.status);
@@ -2284,8 +2345,8 @@ async function qxCall(op, args){
     if (!j.idx || !j.idx.twse) return null;
     return {q, idx: qxIdx(j.idx), open: j.open, at: j.at}; }
   if (op === 'tick'){ const j = await qxFetch([args.code], false, true); if (!j || !j.q[args.code]) return null; return {q: j.q[args.code], open: j.open, at: j.at}; }
-  if (op === 'live'){ const j = await qxGet('/live?c=' + encodeURIComponent(args.code), 'live', 2500); if (!j || !j.q) return null; return {q: j.q, intr: j.intr, open: j.open, at: j.at}; }
-  if (op === 'kline'){ const j = await qxGet('/k?c=' + encodeURIComponent(args.code), 'kline', 4000); if (!j || !j.k || !j.k.t.length) return null; return {k: j.k}; }
+  if (op === 'live'){ const j = await qxGet('/live?c=' + encodeURIComponent(args.code), 'live', 3500); if (!j || !j.q) return null; return {q: j.q, intr: j.intr, open: j.open, at: j.at}; }
+  if (op === 'kline'){ const j = await qxGet('/k?c=' + encodeURIComponent(args.code), 'kline', 5500); if (!j || !j.k || !j.k.t.length) return null; return {k: j.k}; }
   return null;
 }
 function diagHtml(){
@@ -2920,6 +2981,8 @@ applyPriv();
   if (!CFG && !window.__testApi) return pairScreen();
   const bl = parseBotLink(location.href);
   if (bl){ try { history.replaceState(null, '', location.pathname); } catch(e){} saveBotLink(bl).catch(e => toast('❌ 連結小幫手失敗：' + e.message, 4500)); }
+  setTimeout(() => loadCharts().catch(() => {}), 200);
+  if (LISTS) setTimeout(prefetchStocks, 600);
   setTimeout(prefetchAll, 2500);
   if (hashRoute()) return;
   const l = ls.get('last', null); try { if (l && TITLES[l.v]) return go(l.v, l.arg || undefined, {tab: true}); } catch(e){} go('stock', undefined, {tab: true}); })();
