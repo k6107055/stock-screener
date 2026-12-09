@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         優分析小助理抓取器（股票檔案小幫手）
 // @namespace    stock-file-helper
-// @version      1.8
-// @description  ① LINE 傳「報告 3167」時抓小助理 20 個分類 ② 每 10 分鐘收集「小助理更新重點」交給 Apps Script（追蹤推播、雷達、歷史紀錄）
+// @version      1.9
+// @description  ① LINE 傳「報告 3167」時抓小助理 20 個分類（v1.9 配合優分析改版：POST＋lab/affiliated/single）② 每 10 分鐘收集「小助理更新重點」交給 Apps Script（追蹤推播、雷達、歷史紀錄）
 // @match        https://pro.uanalyze.com.tw/*
 // @match        https://*.uanalyze.com.tw/*
 // @match        https://store.uanalyze.com.tw/*
@@ -163,6 +163,10 @@
   const PROMPT_TIMEOUT_MS = 90 * 1000;
   const GAP_MS = 1200;                // 每個分類之間停一下，不要打太快
   const API = 'https://data.uanalyze.com.tw/completions';
+  // v1.9 優分析 2026-12 改版：completions 改成 POST，並要求 lab、affiliated、single 三個數字參數。
+  // 這三個值是從網頁「優分析產業資料庫 > 小助理」(/lab/dashboard/lynch-tengrower/38364) 實際送出的請求抄來的：
+  // lab＝24910（產業資料庫）、affiliated＝38364（網址最後的數字）、single＝產品編號 907。若再改版，到該頁按一個分類按鈕、看送出的請求就能更新。
+  const UA_LAB = '24910', UA_AFFILIATED = '38364';
 
   let busy = false;
   const startedAt = Date.now();
@@ -227,10 +231,17 @@
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), PROMPT_TIMEOUT_MS);
     try {
-      const url = API + '?prompt=' + encodeURIComponent(prompt) + '&stock=' + encodeURIComponent(code) + '&product_id=' + productId;
-      const r = await fetch(url, { headers: { Authorization: (ck.token_type || 'Bearer') + ' ' + ck.access_token }, signal: ctrl.signal });
-      if (r.status === 401 || r.status === 403) throw new Error('AUTH');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const url = API + '?prompt=' + encodeURIComponent(prompt) + '&stock=' + encodeURIComponent(code) + '&product_id=' + productId +
+        '&lab=' + UA_LAB + '&affiliated=' + UA_AFFILIATED + '&single=' + productId;
+      const r = await fetch(url, { method: 'POST', headers: { Authorization: (ck.token_type || 'Bearer') + ' ' + ck.access_token }, signal: ctrl.signal });
+      if (r.status === 401) throw new Error('AUTH');   // 登入失效（實測：token 無效回 401「Invalid token」）；403 是沒權限／參數不對，不是被登出
+      if (!r.ok) {
+        // 把優分析回的訊息一起帶出去，失敗時才看得出是介面改版、沒權限還是別的原因
+        let msg = '';
+        try { const b = await r.text(); try { const jj = JSON.parse(b); msg = (jj.message || jj.error || b); } catch (e) { msg = b; } } catch (e) {}
+        msg = String(msg).replace(/\s+/g, ' ').slice(0, 80);
+        throw new Error('HTTP ' + r.status + (msg ? '：' + msg : ''));
+      }
       const j = await r.json();
       const t = j && j.data && j.data.text;
       if (!t || /^目前尚無法取得資訊/.test(t.trim())) throw new Error('EMPTY');
@@ -251,6 +262,7 @@
     const prompts = job.prompts || [];
     const sections = [];
     const failed = [];
+    const reasons = {};            // v1.9 失敗原因統計：{ 'HTTP 400：…': 20 }
     let authError = false;
 
     for (let i = 0; i < prompts.length; i++) {
@@ -262,7 +274,12 @@
           text = await fetchPrompt(p, job.code, job.productId || '907');
         } catch (e) {
           if (e.message === 'AUTH') { authError = true; break; }
-          if (e.message === 'EMPTY') break;       // 這一類本來就沒資料，不重試
+          if (e.message === 'EMPTY') { reasons['優分析回「尚無資料」'] = (reasons['優分析回「尚無資料」'] || 0) + 1; break; }   // 這一類本來就沒資料，不重試
+          if (attempt === 2 || /^HTTP 4/.test(e.message)) {            // 最後一次還失敗才記；4xx 是請求本身有問題，重試也沒用
+            const k = e.name === 'AbortError' ? '逾時' : String(e.message).slice(0, 100);
+            reasons[k] = (reasons[k] || 0) + 1;
+            if (/^HTTP 4/.test(e.message)) break;
+          }
           if (attempt < 2) await sleep(3000);
         }
       }
@@ -273,7 +290,10 @@
     }
 
     if (authError) return { jobId: job.id, error: 'AUTH' };
-    if (!sections.length) return { jobId: job.id, error: '20 個分類都沒有抓到內容' };
+    if (!sections.length) {
+      const why = Object.keys(reasons).sort((a, b) => reasons[b] - reasons[a]).map(k => k + ' ×' + reasons[k]).join('；');
+      return { jobId: job.id, error: prompts.length + ' 個分類都沒有抓到內容' + (why ? '（' + why + '）' : '') };
+    }
 
     const stamp = new Date().toLocaleString('zh-TW', { hour12: false });
     const header = [
