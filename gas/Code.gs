@@ -1,9 +1,9 @@
 /**
- * LINE 股票檔案小幫手 v2.24（v2.24 整合報告加入「產能與折舊」：產能開出時間表、折舊佔毛利、新產能折舊推估、擴產損益兩平；v2.20 報告不再卡在待抓取：常開電腦沒開或優分析被登出時，自動改由雲端寫（沿用最近一份小助理＋網路最新資料）；v2.19 報告提速：小助理抓好（或美股／產業工作建立）就用 API 立刻叫雲端寫報告，不再等整點排程；v2.18 省額度：選股自動報告與每日名單推播預設關閉、小助理抓好不再單獨推播（併入報告完成通知）；v2.17 選股網站超額利潤階段；v2.16 選股網站：個股法人預估／小助理／我的關注；v2.15 報告加入供應鏈順序、上下修性質、EPS 時間軸；同步上修雷達；v2.14 主程式放 GitHub，由啟動程式載入；v2.13 一鍵更新：GitHub＋Apps Script＋竄改猴；v2.12 X 長文抓全文＋圖片文字、存檔後自我檢查完整度；v2.11 連結不再卡住沒回應、額度查詢；v2.10 自動報告標示來源＋可關閉；v2.9 股號一律附股名、筆記判斷修正與一鍵改；v2.8 清單裡沒有的股號即時查證交所；v2.7 指令可打股名；補齊上櫃股票清單；v2.6 提高連結判斷準確率＋分錯了一鍵改；v2.5 一則多檔股票的整理自動拆到各公司；v2.4 圖片／PDF 用文字辨識判斷股票；v2.3 文字筆記 memo 自動歸檔；v2.2 報告改為決策卡＋證據的精簡版；v2.1 報告加入超額利潤期判斷；v2.0 美股：歸檔＋整合報告；小助理更新重點：追蹤推播 08:30／21:00、雷達、歷史紀錄）
+ * LINE 股票檔案小幫手 v2.27（v2.27 爬蟲看門狗：爬蟲 15 分鐘沒回報或被登出 → LINE 通知、恢復再通知；公司電腦看門狗用 action=health 問狀況；訊息裡的 Edge 改成 Chrome；v2.24（v2.24 整合報告加入「產能與折舊」：產能開出時間表、折舊佔毛利、新產能折舊推估、擴產損益兩平；v2.20 報告不再卡在待抓取：常開電腦沒開或優分析被登出時，自動改由雲端寫（沿用最近一份小助理＋網路最新資料）；v2.19 報告提速：小助理抓好（或美股／產業工作建立）就用 API 立刻叫雲端寫報告，不再等整點排程；v2.18 省額度：選股自動報告與每日名單推播預設關閉、小助理抓好不再單獨推播（併入報告完成通知）；v2.17 選股網站超額利潤階段；v2.16 選股網站：個股法人預估／小助理／我的關注；v2.15 報告加入供應鏈順序、上下修性質、EPS 時間軸；同步上修雷達；v2.14 主程式放 GitHub，由啟動程式載入；v2.13 一鍵更新：GitHub＋Apps Script＋竄改猴；v2.12 X 長文抓全文＋圖片文字、存檔後自我檢查完整度；v2.11 連結不再卡住沒回應、額度查詢；v2.10 自動報告標示來源＋可關閉；v2.9 股號一律附股名、筆記判斷修正與一鍵改；v2.8 清單裡沒有的股號即時查證交所；v2.7 指令可打股名；補齊上櫃股票清單；v2.6 提高連結判斷準確率＋分錯了一鍵改；v2.5 一則多檔股票的整理自動拆到各公司；v2.4 圖片／PDF 用文字辨識判斷股票；v2.3 文字筆記 memo 自動歸檔；v2.2 報告改為決策卡＋證據的精簡版；v2.1 報告加入超額利潤期判斷；v2.0 美股：歸檔＋整合報告；小助理更新重點：追蹤推播 08:30／21:00、雷達、歷史紀錄）
  * ------------------------------------------------------------
  * v1.0 功能：把 PDF 轉傳給 LINE bot → 自動判斷股票／產業 → 重新命名
  *            → 存進 Google 雲端對應資料夾（沒有就自動建立）→ LINE 回報
- * v1.1 新增：「報告 3167」指令 → 工作清單 → Edge 上的竄改猴抓優分析小助理
+ * v1.1 新增：「報告 3167」指令 → 工作清單 → Chrome 上的竄改猴抓優分析小助理
  *            → 存成 Google 文件 → 排程任務寫整合報告 → LINE 推播連結
  * 架構：LINE Messaging API webhook → Google Apps Script 網頁應用程式 → Google Drive
  *
@@ -90,7 +90,8 @@ function doPost(e) {
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.key && checkScrapeKey(p)) prop('LAST_SEEN', String(Date.now()));   // v2.20 常開電腦有沒有連線（不管有沒有登入優分析）
+  if (p.key && p.action !== 'health' && checkScrapeKey(p)) prop('LAST_SEEN', String(Date.now()));   // v2.20 常開電腦有沒有連線（不管有沒有登入優分析）；v2.27 看門狗的問候不算
+  if (p.action === 'health') return json(watchdogHealth(p));          // v2.27 公司電腦看門狗問爬蟲狀況
   if (p.action === 'nextJob') return json(scraperNextJob(p)); // 竄改猴取件
   if (p.action === 'nextReport') return json(runnerNextReport(p)); // Windows 小程式領報告工作
   if (p.action === 'pack') return json(runnerPack(p));             // 指定股票的資料包（Gemini 測試用）
@@ -997,7 +998,7 @@ function requestReport(input, uid, force, note) {
   if (isUS(code)) { try { kickReport(); } catch (e) {} }   // v2.19 美股直接是已抓取 → 立刻叫雲端寫
   if (isUS(code)) return text('📥 已排入美股整合報告：' + code + ' ' + name + '\n美股沒有優分析小助理，會用「美股/' + code + '」資料夾裡的法人報告、新聞、截圖來寫。\n常開電腦約 10～20 分鐘；完成後推播給所有成員。');
   const lines = ['📥 已排入：' + code + ' ' + name,
-    '① Edge 抓優分析小助理（約 1～5 分鐘）',
+    '① 公司電腦 Chrome 抓優分析小助理（約 1～5 分鐘）',
     '② Claude 整合法人報告（常開電腦約 10 分鐘；電腦離線時雲端排程一小時內補上）',
     '完成後只推一則訊息：整合報告＋小助理原文連結一起給你。'];
   const lastPoll = Number(prop('LAST_POLL') || 0);
@@ -1033,6 +1034,8 @@ function jobProgressText() {
   });
   const lastPoll = Number(prop('LAST_POLL') || 0);
   out.push('', '抓取腳本最後回報：' + (lastPoll ? Utilities.formatDate(new Date(lastPoll), TZ, 'MM/dd HH:mm:ss') : '從未'));
+  const lastWd = Number(prop('LAST_WD') || 0);
+  out.push('公司電腦看門狗最後回報：' + (lastWd ? Utilities.formatDate(new Date(lastWd), TZ, 'MM/dd HH:mm') : '還沒裝'));
   return out.join('\n');
 }
 
@@ -1057,7 +1060,7 @@ function scraperNextJob(p) {
       if (j.status !== '抓取中' || !j.updated) return;
       if (Date.now() - j.updated.getTime() < SCRAPE_STALE_MIN * 60000) return;
       if (j.note.indexOf('重派') < 0) { setJob(sh, j.row, { status: '待抓取', note: '逾時重派' }); j.status = '待抓取'; }
-      else { setJob(sh, j.row, { status: '失敗', note: '抓取逾時兩次' }); j.status = '失敗'; pushJob(j, [text('❌ ' + j.code + ' ' + j.name + ' 抓取逾時兩次，已取消。請確認 Edge 上的優分析頁面正常後再傳一次「報告 ' + j.code + '」。')]); }
+      else { setJob(sh, j.row, { status: '失敗', note: '抓取逾時兩次' }); j.status = '失敗'; pushJob(j, [text('❌ ' + j.code + ' ' + j.name + ' 抓取逾時兩次，已取消。請確認公司電腦 Chrome 上的優分析頁面正常後再傳一次「報告 ' + j.code + '」。')]); }
     });
     const job = rows.filter(function (j) { return j.status === '待抓取'; })[0];
     if (!job) return { ok: true, job: null };
@@ -1080,7 +1083,7 @@ function scraperSubmit(p, body) {
     if (job.status !== '抓取中' && job.status !== '待抓取') return { ok: true, ignored: true };
 
     if (body.error || !body.markdown) {
-      const reason = body.error === 'AUTH' ? '優分析登入過期，請在常開電腦的 Edge 重新登入' : String(body.error || '沒有抓到任何內容');
+      const reason = body.error === 'AUTH' ? '優分析登入過期，請在公司電腦的 Chrome 重新登入' : String(body.error || '沒有抓到任何內容');
       setJob(sh, job.row, { status: '失敗', note: reason });
       pushJob(job, [text('❌ ' + job.code + ' ' + job.name + ' 優分析資料抓取失敗\n原因：' + reason + '\n處理好後再傳一次「報告 ' + job.code + '」。')]);
       return { ok: true };
@@ -1149,6 +1152,7 @@ function colorMarks(docBody, ranges) {
 
 // ===== v1.1 定時檢查：報告完成 → 推播（每 10 分鐘，由 setupTriggers 建立） =====
 function checkReports() {
+  try { scraperWatchdog(); } catch (e) { console.warn('爬蟲看門狗失敗：' + e); }   // v2.27 爬蟲沒回報 → LINE 通知
   try { importEstimates(); } catch (e) { console.warn('法人預估登錄失敗：' + e); }
   try { pendingReminder(); } catch (e) { console.warn('待分類提醒失敗：' + e); }
   try { digestTick(); } catch (e) { console.warn('摘要推播失敗：' + e); }
@@ -1745,7 +1749,7 @@ function quickFallback() {
 
 function scraperDownReason() {
   const seen = Number(prop('LAST_SEEN') || 0);
-  if (Date.now() - seen > 5 * 60 * 1000) return '常開電腦沒開機、Edge 沒開，或沒開優分析頁面' + (seen ? '；最後連線 ' + Utilities.formatDate(new Date(seen), TZ, 'MM/dd HH:mm') : '');
+  if (Date.now() - seen > 5 * 60 * 1000) return '公司電腦沒開機、Chrome 沒開，或沒開優分析頁面' + (seen ? '；最後連線 ' + Utilities.formatDate(new Date(seen), TZ, 'MM/dd HH:mm') : '');
   return '電腦有開，但優分析被登出了';
 }
 
@@ -3492,6 +3496,66 @@ function uaAlert(p) {
 }
 
 
+// ===== v2.27 爬蟲看門狗 =====
+// 爬蟲（竄改猴）每 20 秒會來 nextJob 報到 → LAST_SEEN（電腦＋分頁活著）、LAST_POLL（而且優分析有登入）。
+// 公司電腦上的看門狗（pc/ua_watchdog.py）每 5 分鐘來 action=health 問一次 → LAST_WD；分頁沒報到就自動把優分析開回來。
+// 這裡每 10 分鐘（checkReports）檢查：超過 15 分鐘沒報到 → LINE 通知一次；恢復 → 再通知一次。
+// 同一種問題一天最多通知一次；23:00～07:00 不推播，07:00 還沒好才通知。
+const WD_DOWN_MIN = 15;
+function wdState() { return safeJson(prop('WD')); }
+function wdQuiet() { const h = Number(Utilities.formatDate(new Date(), TZ, 'H')); return h >= 23 || h < 7; }
+function wdFmt(ms) { return ms ? Utilities.formatDate(new Date(ms), TZ, 'MM/dd HH:mm') : '從未'; }
+
+function watchdogHealth(p) {
+  if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
+  prop('LAST_WD', String(Date.now()));
+  if (p.restart) {
+    const w = wdState();
+    w.restarts = (w.restarts || 0) + 1; w.lastRestart = Date.now();
+    prop('WD', JSON.stringify(w));
+  }
+  return { ok: true, now: Date.now(), lastSeen: Number(prop('LAST_SEEN') || 0), lastPoll: Number(prop('LAST_POLL') || 0), downMin: WD_DOWN_MIN };
+}
+
+function scraperWatchdog() {
+  const t = Date.now(), lim = WD_DOWN_MIN * 60000;
+  const seen = Number(prop('LAST_SEEN') || 0), poll = Number(prop('LAST_POLL') || 0), wd = Number(prop('LAST_WD') || 0);
+  if (!seen && !poll) return;                                   // 從來沒裝過爬蟲
+  const state = t - seen > lim ? 'offline' : (t - poll > lim ? 'loggedout' : 'ok');
+  const w = wdState();
+  const msgs = [];
+  if (state !== (w.state || 'ok')) {
+    if (state === 'ok' && w.alerted) w.recover = { since: w.since || t };   // 恢復了，要報平安
+    w.state = state; w.since = t; w.alerted = false;
+    if (state === 'ok') w.restarts = 0;
+  }
+  if (!wdQuiet()) {
+    if (w.recover) {
+      if (state === 'ok') msgs.push('✅ 優分析爬蟲恢復正常了（中斷約 ' + Math.max(1, Math.round((t - w.recover.since) / 60000) + WD_DOWN_MIN) + ' 分鐘）。');
+      delete w.recover;
+    }
+    w.day = w.day || {};
+    if (state !== 'ok' && !w.alerted && w.day[state] !== today()) {
+      if (state === 'offline') {
+        const pcAlive = t - wd < lim;
+        msgs.push('⚠️ 優分析爬蟲已經超過 ' + WD_DOWN_MIN + ' 分鐘沒回報（最後回報 ' + wdFmt(seen) + '）。\n' +
+          (pcAlive
+            ? '公司電腦有開，看門狗已試著把優分析分頁開回來 ' + (w.restarts || 0) + ' 次，還沒恢復。可能是 Chrome 卡住或優分析打不開，方便時看一下公司電腦的 Chrome。'
+            : '公司電腦的看門狗也沒回報（最後 ' + wdFmt(wd) + '），可能是電腦關機、Windows 登出或斷網。') +
+          '\n這段時間傳「報告」會自動改由雲端寫。恢復時會再通知你。');
+        w.alerted = true;
+      } else if (prop('UA_LOGOUT_ALERT') !== today()) {        // 爬蟲自己今天已經通知過登出，就不重複
+        msgs.push('⚠️ 公司電腦的 Chrome 有開，但優分析已經登出超過 ' + WD_DOWN_MIN + ' 分鐘。\n半夜 00:30～07:30 會自動重新登入；白天有報告在等時會先通知你再登入。恢復時會再通知你。');
+        w.alerted = true;
+      }
+      if (w.alerted) w.day[state] = today();
+    }
+  }
+  prop('WD', JSON.stringify(w));
+  if (msgs.length) push([text(msgs.join('\n\n'))]);
+}
+
+
 // ===== v2.0 美股：代號清單、資料夾、檔名辨識、報告規則 =====
 const US_FOLDER = '美股';
 const US_MAP_FILE = 'us_tickers.json';
@@ -4258,7 +4322,7 @@ function fetchXPostFull(url) {
 
 
 // v2.14 一鍵更新改由「啟動程式」（Apps Script 裡的 Code.gs）負責；這份主程式放在 GitHub 的 gas/Code.gs
-const APP_VERSION = 'v2.26';
+const APP_VERSION = 'v2.27';
 
 // ===== v2.13 清理暫存屬性（指令碼屬性超過 50 個時，畫面會變唯讀）=====
 function cleanupProps() {
