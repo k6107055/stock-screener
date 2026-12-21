@@ -1,12 +1,13 @@
 // Atlas：畫面檔存在手機 → 打開瞬間出現；新版在背景更新
-// v36：自選列表去 EPS＋上下切齊＋個股秒開速度優化；每次發新版這個檔的版本號會變 → 手機裝好新版後頁面自動重新整理一次
-const V = 'atlas-shell-v36';
-const SHELL = ['./icon-180.png', './icon-192.png', './lwc-4.1.3.js'];
+// v37：安裝清單、完整圖示與離線外殼。
+const V = 'atlas-shell-v38';
+const SHELL = ['./icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lwc-4.1.3.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(async c => {
     // 主畫面加版本參數，繞過 GitHub CDN 的 10 分鐘舊快取，確保裝到的是新版
     const r = await fetch('./index.html?v=' + V, { cache: 'reload' });
-    if (r.ok) await c.put('./', r);
+    if (!r.ok) throw new Error('Atlas 外殼下載失敗');
+    await c.put('./', r);
     await c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
   }).then(() => self.skipWaiting()));
 });
@@ -19,15 +20,23 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   const base = new URL('./', self.registration.scope).pathname;
   const mine = u.origin === location.origin && u.pathname.startsWith(base);
-  const lib = u.hostname === 'unpkg.com';
-  if (!mine && !lib) return;   // 資料（Google、Cloudflare）一律走網路
-  if (u.pathname.endsWith('/sw.js')) return;
-  const page = req.mode === 'navigate' || u.pathname === base || u.pathname.endsWith('/index.html');
-  e.respondWith(caches.open(V).then(async c => {
-    const key = page ? './' : req;
-    const hit = await c.match(key, { ignoreSearch: true });
-    const net = fetch(page ? './index.html?v=' + V : req, { cache: 'no-cache' }).then(r => { if (r && r.ok) c.put(key, r.clone()); return r; });
-    if (hit){ e.waitUntil(net.catch(() => {})); return hit; }   // 手機有就立刻用，背景順便更新
-    return net;
-  }));
+  if (!mine) return;
+  const page = u.pathname === base || u.pathname === base + 'index.html';
+  const key = page ? './' : './' + u.pathname.slice(base.length);
+  if (!page && !SHELL.includes(key)) return;
+  // 僅共用已知靜態檔，其他請求及其查詢參數均交給網路。
+  const cache = caches.open(V).catch(() => null);
+  const cached = cache.then(c => c && c.match(key)).catch(() => null);
+  const net = fetch(page ? './index.html?v=' + V : req, {cache: 'no-cache'})
+    .catch(() => new Response('離線中，請連線後重試', {
+      status: 503, headers: {'Content-Type': 'text/plain; charset=utf-8'}
+    }));
+  // 先複製回應再交給頁面，讓背景寫入也受事件生命週期保護。
+  const update = net.then(async r => {
+    if (!r.ok) return;
+    const copy = r.clone(), c = await cache;
+    if (c) await c.put(key, copy);
+  });
+  e.waitUntil(update.catch(() => {}));
+  e.respondWith(cached.then(hit => hit || net));
 });
