@@ -1,5 +1,6 @@
-// Atlas 報價加速中繼站（Cloudflare Workers，免費方案就夠）v2
-// 為什麼：Apps Script 每次要先「叫醒」又在美國，報價一次 1～3 秒；Cloudflare 在台灣有機房，約 0.1～0.3 秒
+// Atlas 報價加速中繼站（Cloudflare Workers，免費方案就夠）v3
+// 為什麼：Apps Script 每次要先「叫醒」又在美國，報價一次 1～3 秒；Cloudflare 在台灣有機房，約 0.1～0.4 秒
+// v3：報價與證交所五檔改為同時抓取（不再排隊）、台指期加逾時與冷卻不再拖慢自選股價、記住上市/上櫃市場別加速上櫃 K 線與分時
 // 只轉公開行情（Yahoo奇摩／Yahoo Finance／證交所／期交所），不碰你的任何個人資料
 // 用法：
 //   GET /q?c=2330,2454&i=1(要加權/櫃買)&f=1(要台指期)&b=1(要五檔)
@@ -12,6 +13,14 @@ const CODE_RE = /^\d{4,6}[A-Z]?$/;
 
 // 小快取（存在這台 Cloudflare 機器的記憶體；workers.dev 不能用 Cache API，所以用這個）
 const MEM = new Map();
+const SFX = new Map();   // 記住每檔是上市 .TW 或上櫃 .TWO，避免上櫃股每次先撞 404
+let FUT_LAST = null, FUT_FAIL = 0, FUT_BAD = 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function fetchT(u, opt, ms) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms || 1500);
+  try { return await fetch(u, Object.assign({}, opt || {}, { signal: ctl.signal })); }
+  finally { clearTimeout(tm); }
+}
 async function memo(key, ms, fn) {
   const h = MEM.get(key);
   if (h && Date.now() - h.t < ms) return h.p;
@@ -34,9 +43,24 @@ export default {
       if (url.pathname === '/k') return json(Object.assign(await kline(url), { ms: Date.now() - t0 }));
       if (url.pathname === '/diag') return json(await diagAll());
     } catch (e) { return json({ error: String(e && e.message || e) }, 502); }
-    return new Response('Atlas 報價加速 OK v2', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    return new Response('Atlas 報價加速 OK v3', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   },
 };
+
+function mergeMis(out, m) {
+  if (!m) return;
+  Object.keys(m.q).forEach(c => {
+    if (!out.q[c]) out.q[c] = m.q[c];
+    else {
+      if (m.q[c].book) out.q[c].book = m.q[c].book;
+      if (m.q[c].traded && m.q[c].t && (!out.q[c].t || m.q[c].t > out.q[c].t)) {
+        out.q[c].price = m.q[c].price; out.q[c].t = m.q[c].t;
+        if (m.q[c].v) out.q[c].v = m.q[c].v;
+      }
+    }
+  });
+  if (m.idx && !out.idx) out.idx = m.idx;
+}
 
 async function quotes(url) {
   const codes = (url.searchParams.get('c') || '').split(',').map(s => s.trim().toUpperCase()).filter(c => CODE_RE.test(c)).slice(0, 80);
@@ -44,18 +68,38 @@ async function quotes(url) {
   const key = 'q|' + codes.join(',') + '|' + wantIdx + wantBook + wantFut;
   return memo(key, 1500, async () => {   // 同一份報價 1.5 秒內共用，不重複去抓
     const out = { q: {}, idx: null, open: marketOpen(), at: twNow().toISOString().slice(11, 19), src: 'cf' };
-    const futP = wantFut ? memo('fut', 3000, futFetch).catch(() => null) : Promise.resolve(null);
-    try { const ytw = await ytwFetch(codes, wantIdx); Object.assign(out.q, ytw.q); out.idx = ytw.idx; } catch (e) { /* 改用證交所 */ }
-    const miss = codes.filter(c => !out.q[c]);
-    if (miss.length || (wantBook && codes.length) || (wantIdx && !out.idx)) {
-      try {
-        const m = await misFetch(wantBook ? codes : miss, wantIdx && !out.idx);
-        Object.keys(m.q).forEach(c => { if (!out.q[c]) out.q[c] = m.q[c]; else if (m.q[c].book) out.q[c].book = m.q[c].book; });
-        if (m.idx) out.idx = m.idx;
-      } catch (e) { /* 沒關係 */ }
+    // 台指期：期交所若連敗則冷卻 30 秒，且最多只在股價回來後多等 100ms，絕不拖慢自選報價
+    const futP = wantFut && FUT_BAD < Date.now()
+      ? memo('fut', 5000, async () => {
+          try {
+            const f = await futFetch();
+            if (f) { FUT_LAST = { f, t: Date.now() }; FUT_FAIL = 0; return f; }
+          } catch (e) {}
+          if (++FUT_FAIL >= 2) { FUT_BAD = Date.now() + 30000; FUT_FAIL = 0; }
+          return null;
+        }).catch(() => null)
+      : Promise.resolve(null);
+
+    if (wantBook && codes.length) {
+      // 要五檔時（個股頁 /live 與跳價）：Yahoo 報價與證交所五檔「同時抓」，不再排隊等
+      const [ytw, mis] = await Promise.all([
+        ytwFetch(codes, wantIdx).catch(() => null),
+        misFetch(codes, wantIdx).catch(() => null),
+      ]);
+      if (ytw) { Object.assign(out.q, ytw.q); out.idx = ytw.idx; }
+      mergeMis(out, mis);
+    } else {
+      try { const ytw = await ytwFetch(codes, wantIdx); Object.assign(out.q, ytw.q); out.idx = ytw.idx; } catch (e) { /* 改用證交所 */ }
+      const miss = codes.filter(c => !out.q[c]);
+      if (miss.length || (wantIdx && !out.idx)) {
+        try { mergeMis(out, await misFetch(miss, wantIdx && !out.idx)); } catch (e) { /* 沒關係 */ }
+      }
     }
-    const fut = await futP;
-    if (fut) (out.idx = out.idx || {}).fut = fut;
+
+    if (wantFut) {
+      const fut = (await Promise.race([futP, wait(100).then(() => null)])) || (FUT_LAST && Date.now() - FUT_LAST.t < 60000 ? FUT_LAST.f : null);
+      if (fut) (out.idx = out.idx || {}).fut = fut;
+    }
     return out;
   });
 }
@@ -78,17 +122,23 @@ async function live(url) {
 // query1 被擋（429/403）就換 query2；上市 .TW 抓不到（404）再試上櫃 .TWO
 let YHOST = 'query1';
 async function yChart(code, range, interval) {
-  for (const sfx of ['.TW', '.TWO']) {
+  const first = SFX.get(code);
+  const sfxs = first ? [first, first === '.TW' ? '.TWO' : '.TW'] : ['.TW', '.TWO'];
+  for (const sfx of sfxs) {
     for (const host of YHOST === 'query1' ? ['query1', 'query2'] : ['query2', 'query1']) {
       let r;
-      try { r = await fetch('https://' + host + '.finance.yahoo.com/v8/finance/chart/' + code + sfx + '?range=' + range + '&interval=' + interval + '&includePrePost=false',
-        { headers: { 'User-Agent': UA, Accept: 'application/json' } }); } catch (e) { continue; }
+      try { r = await fetchT('https://' + host + '.finance.yahoo.com/v8/finance/chart/' + code + sfx + '?range=' + range + '&interval=' + interval + '&includePrePost=false',
+        { headers: { 'User-Agent': UA, Accept: 'application/json' } }, 2500); } catch (e) { continue; }
       if (r.status === 404) break;            // 這個市場沒有這檔 → 換市場
       if (!r.ok) continue;                    // 被擋 → 換另一台
       YHOST = host;
       const j = await r.json();
       const res = j && j.chart && j.chart.result && j.chart.result[0];
-      if (res && res.timestamp && res.timestamp.length) return res;
+      if (res && res.timestamp && res.timestamp.length) {
+        SFX.set(code, sfx);
+        if (SFX.size > 500) SFX.delete(SFX.keys().next().value);
+        return res;
+      }
       break;
     }
   }
@@ -140,11 +190,11 @@ async function kline(url) {
 async function futFetch() {
   const t = twNow(), hm = t.getUTCHours() * 100 + t.getUTCMinutes();
   const night = hm >= 1500 || hm < 500;
-  const r = await fetch('https://mis.taifex.com.tw/futures/api/getQuoteList', {
+  const r = await fetchT('https://mis.taifex.com.tw/futures/api/getQuoteList', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0', Referer: 'https://mis.taifex.com.tw/futures/', Origin: 'https://mis.taifex.com.tw' },
     body: JSON.stringify({ MarketType: night ? '1' : '0', SymbolType: 'F', KindID: '1', CID: 'TXF', ExpireMonth: '', RowSize: '全部', PageNo: '', SortColumn: '', AscDesc: 'A' }),
-  });
+  }, 600);
   if (!r.ok) return null;
   const j = await r.json();
   const list = (j && j.RtData && j.RtData.QuoteList) || [];
@@ -190,8 +240,8 @@ async function ytwFetch(codes, withIdx) {
   const out = { q: {}, idx: null };
   const chunks = [];
   for (let i = 0; i < syms.length; i += 60) chunks.push(syms.slice(i, i + 60));
-  const res = await Promise.all(chunks.map(ch => fetch('https://tw.stock.yahoo.com/_td-stock/api/resource/StockServices.stockList;autoRefresh=' + Date.now() + ';fields=avgPrice%2Corderbook;symbols=' + encodeURIComponent(ch.join(',')),
-    { headers: { 'User-Agent': UA, Referer: 'https://tw.stock.yahoo.com/' } }).then(r => r.ok ? r.json() : []).catch(() => [])));
+  const res = await Promise.all(chunks.map(ch => fetchT('https://tw.stock.yahoo.com/_td-stock/api/resource/StockServices.stockList;autoRefresh=' + Date.now() + ';fields=avgPrice%2Corderbook;symbols=' + encodeURIComponent(ch.join(',')),
+    { headers: { 'User-Agent': UA, Referer: 'https://tw.stock.yahoo.com/' } }, 1800).then(r => r.ok ? r.json() : []).catch(() => [])));
   res.forEach(j => {
     const list = Array.isArray(j) ? j : (j.list || j.data || j.items || []);
     list.forEach(x => {
@@ -208,8 +258,8 @@ async function misFetch(codes, withIdx) {
   if (withIdx) chans.unshift('tse_t00.tw|otc_o00.tw');
   const out = { q: {}, idx: null };
   if (!chans.length) return out;
-  const r = await fetch('https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&_=' + Date.now() + '&ex_ch=' + encodeURIComponent(chans.slice(0, 30).join('|')),
-    { headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://mis.twse.com.tw/stock/index.jsp' } });
+  const r = await fetchT('https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&_=' + Date.now() + '&ex_ch=' + encodeURIComponent(chans.slice(0, 30).join('|')),
+    { headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://mis.twse.com.tw/stock/index.jsp' } }, 1800);
   if (!r.ok) return out;
   const j = await r.json();
   (j.msgArray || []).forEach(m => {
