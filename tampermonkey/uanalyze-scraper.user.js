@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         優分析小助理抓取器（股票檔案小幫手）
 // @namespace    stock-file-helper
-// @version      1.9
+// @version      1.9.3
 // @description  ① LINE 傳「報告 3167」時抓小助理 20 個分類（v1.9 配合優分析改版：POST＋lab/affiliated/single）② 每 10 分鐘收集「小助理更新重點」交給 Apps Script（追蹤推播、雷達、歷史紀錄）
 // @match        https://pro.uanalyze.com.tw/*
 // @match        https://*.uanalyze.com.tw/*
@@ -331,7 +331,11 @@
     }
     busy = true;
     try {
-      const res = await gas('GET', { action: 'nextJob', key: KEY });
+      // v1.9.3 自我修復：上次因登入過期暫停的報告，重新登入回來後先接著做
+      let pend = null;
+      try { pend = JSON.parse(GM_getValue('uaPendingJob', 'null')); } catch (e) {}
+      if (pend && Date.now() - (pend.at || 0) > 20 * 60 * 1000) { GM_setValue('uaPendingJob', 'null'); pend = null; }   // 超過 20 分鐘就放棄，交給 Apps Script 逾時重派
+      const res = pend ? { ok: true, job: pend.job } : await gas('GET', { action: 'nextJob', key: KEY });
       if (!res.ok) { status('KEY 不對（' + res.error + '）', '#b62324'); return; }
       if (!res.job) {
         status('待命中 ' + new Date().toLocaleTimeString('zh-TW', { hour12: false }), '#2da44e');
@@ -339,7 +343,25 @@
         if (Date.now() - startedAt > RELOAD_MS && cookies().access_token && !feedBusy) location.reload();
         return;
       }
-      const result = await runJob(res.job);
+      let result = await runJob(res.job);
+      if (pend) GM_setValue('uaPendingJob', 'null');
+      if (result.error === 'AUTH') {
+        // v1.9.3：登入過期（token 失效但 cookie 還在）不要直接判失敗 → 先自動重新登入，回來再接著做這份報告
+        const mode = GM_getValue('uaLoginMode', '1');
+        const canLogin = mode !== '0' && !(mode === '1' && !GM_getValue('uaLoginPw', ''));
+        const tries = JSON.parse(localStorage.getItem('uaLoginTries') || '[]').filter(t => Date.now() - t < 6 * 3600 * 1000);
+        if (canLogin && !pend && tries.length < 3) {
+          GM_setValue('uaPendingJob', JSON.stringify({ job: res.job, at: Date.now() }));
+          tries.push(Date.now()); localStorage.setItem('uaLoginTries', JSON.stringify(tries));
+          gas('GET', { action: 'uaAlert', key: KEY, what: 'relogin' }).catch(() => {});
+          GM_setValue(AL_KEY, Date.now());
+          GM_setValue(RET_KEY, location.href);
+          status(res.job.code + ' 登入過期 → 自動重新登入後繼續…', '#8250df');
+          setTimeout(() => { location.href = LOGIN_URL; }, 1500);
+          return;
+        }
+        if (!canLogin) result = { jobId: res.job.id, error: '優分析登入過期，而且公司電腦 Chrome 的竄改猴還沒設定自動登入帳密（竄改猴圖示 → 這個腳本 →「設定優分析自動登入」設定一次就會自動修復）' };
+      }
       status(res.job.code + ' 交件中…', '#1f6feb');
       await gas('POST', { action: 'submitJob', key: KEY }, result);
       status(result.error ? res.job.code + ' 失敗：' + result.error : res.job.code + ' 完成 ' + result.okCount + '/' + result.total,
