@@ -3190,9 +3190,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:'){
   navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => { r.update().catch(() => {}); }).catch(() => {});
   // 背景更新不打斷記帳、配對或其他尚未儲存的輸入。
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadSW) toast('Atlas 已更新，完成操作後重新整理即可使用新版', 5000);
+    if (hadSW){ window.__swNew = 1; toast('Atlas 已更新，下次切回 App 時自動換上新版', 5000); }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });   // 從背景切回來也檢查新版
+  // 有新版時：等你切到別的 App 再回來（不在輸入中、沒有開著的表單）才自動重新整理，不會吃掉打到一半的資料
+  const busyEditing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || !!document.querySelector('.mask'); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (window.__swNew && !window.__swReload && !busyEditing()){ window.__swReload = 1; location.reload(); return; }
+    navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});   // 從背景切回來也檢查新版
+  });   // 從背景切回來也檢查新版
 }
 </script>
 </body>

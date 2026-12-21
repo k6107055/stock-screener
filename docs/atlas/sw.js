@@ -1,6 +1,6 @@
 // Atlas：畫面檔存在手機 → 打開瞬間出現；新版在背景更新
 // v37：安裝清單、完整圖示與離線外殼。
-const V = 'atlas-shell-v37';
+const V = 'atlas-shell-v38';
 const SHELL = ['./icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lwc-4.1.3.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(async c => {
