@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atlas</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -14,6 +14,7 @@
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com">
 <link rel="preconnect" href="https://atlas-quote.k6107055.workers.dev" crossorigin>
@@ -195,6 +196,15 @@ body:not(.priv) .privhint{display:none}
 .ofl select,.ofl input{width:auto;font-size:14px;padding:6px 8px;border-radius:9px}
 .ofl input[type=search]{flex:1;min-width:140px}
 .ofl input[type=date]{max-width:150px}
+@media (max-width:999px){
+  .v-info #seg{flex-wrap:wrap}
+  .v-info #seg button{flex:1 0 auto;white-space:nowrap;min-height:36px}
+  .ofl .datePair{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+  .ofl .datePair input{min-width:0;flex:1}
+  .tabsm button,.btn.sm{min-height:36px}
+  #qt{white-space:nowrap}
+  #qcard>div:first-child{flex-wrap:wrap}
+}
 .ot{display:grid;grid-template-columns:1fr;gap:2px;padding:10px 0;border-top:1px solid var(--line)}
 .ot:first-child{border-top:0}
 .ot .h{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--sub)}
@@ -270,11 +280,12 @@ body:not(.priv) .privhint{display:none}
   /* 個股頁：左邊報價＋K 線、右邊籌碼／五檔／法人預估 */
   #sd{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);gap:16px;align-items:start}
   /* 指數頁：左報價、右圖 */
-  #main.v-idx{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:16px;align-items:start}
+  #main.v-idx{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);grid-template-rows:max-content 1fr;gap:16px;align-items:start}
   #main.v-idx>#ixq{grid-column:1;grid-row:1}
   #main.v-idx>.card:not(#ixq){grid-column:2;grid-row:1 / span 2}
   #main.v-idx>.sub{grid-column:1;grid-row:2}
   #main.v-idx .chart{height:560px}
+  #main.v-pick{max-width:1040px}
   /* 觀測站表格 */
   .ob .ot{grid-template-columns:92px 150px 96px minmax(0,1fr) minmax(160px,280px);column-gap:12px;align-items:start}
   .ob .ot.hd{display:grid;font-size:12px;color:var(--sub);padding:4px 0}
@@ -362,10 +373,13 @@ a.ts{font-variant-numeric:tabular-nums;font-size:12px;background:var(--pri2);col
   #hb .hrow{grid-template-columns:10px 46px 70px minmax(0,1fr);padding:8px 4px}
   #hb .card{column-span:none}
 }
+#installHint{position:fixed;z-index:35;left:12px;right:12px;bottom:calc(var(--nav) + env(safe-area-inset-bottom,0px) + 12px);margin:0;box-shadow:0 4px 20px #0002}
+#installHint .btns{justify-content:flex-end;margin-top:8px}
+@media (min-width:1000px),(display-mode:standalone){#installHint{display:none}}
 </style>
 </head>
 <body>
-<header><button class="ib" id="btnBack" hidden aria-label="上一頁">‹</button><h1 id="ttl">Atlas</h1><span id="lv"></span><button class="ib" id="btnEye" title="顯示／隱藏金額">🙈</button><button class="ib" id="btnRef" title="重新整理">↻</button><button class="ib" id="btnSet" title="設定">⚙️</button></header>
+<header><button class="ib" id="btnBack" hidden aria-label="上一頁">‹</button><h1 id="ttl">Atlas</h1><span id="lv"></span><button class="ib" id="btnEye" aria-label="顯示／隱藏金額" title="顯示／隱藏金額">🙈</button><button class="ib" id="btnRef" aria-label="重新整理" title="重新整理">↻</button><button class="ib" id="btnSet" aria-label="設定" title="設定">⚙️</button></header>
 <div id="ptr"><i>↓</i><span>下拉重新整理</span></div><div id="swipeShade"></div><main id="main"></main>
 <nav id="nav">
   <button data-v="stock" class="on"><i>📈</i>自選</button>
@@ -375,11 +389,23 @@ a.ts{font-variant-numeric:tabular-nums;font-size:12px;background:var(--pri2);col
   <button data-v="pick"><i>🧲</i>選股</button>
   <button data-v="asset"><i>💰</i>資產</button>
 </nav>
+<aside class="card" id="installHint" hidden aria-label="加入主畫面">
+  <strong>將 Atlas 加入主畫面</strong>
+  <div class="sub" id="installHelp"></div>
+  <div class="btns"><button class="btn g" id="installClose">關閉</button><button class="btn" id="installGo">加入主畫面</button></div>
+</aside>
 <script>
 // ====================== 基本工具 ======================
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function webUrl(value){
+  try {
+    const u = new URL(String(value || '').trim());
+    return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.href : '';
+  } catch(e){ return ''; }
+}
+const safeHref = value => esc(webUrl(value) || '#');
 const fmt = (n, d) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('zh-TW', {minimumFractionDigits: d || 0, maximumFractionDigits: d == null ? 0 : d});
 const fp = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('zh-TW', {maximumFractionDigits: 2});
 const fp2 = n => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('zh-TW', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -394,7 +420,10 @@ const tick = p => p < 10 ? 0.01 : p < 50 ? 0.05 : p < 100 ? 0.1 : p < 500 ? 0.5 
 const chgAmt = (p, c, y) => { if (!p) return null; if (y) return Math.round((p - y) * 100) / 100; if (c == null) return null;
   const a = p - p / (1 + c / 100), t = tick(p - a); return Math.round(Math.round(a / t) * t * 100) / 100; };   // 反推的對齊到升降單位
 const chgBoth = (p, c, y) => { const a = chgAmt(p, c, y); if (a == null && c == null) return '<span class="sub">—</span>'; const k = cls(a != null ? a : c); return `<span class="${k}">${a != null ? sgn(a) + fp(a) + ' ' : ''}${c != null ? sgn(c) + fp(c) + '%' : ''}</span>`; };
-const ymd8 = d => { d = String(d); return d.length === 8 ? d.slice(4, 6) + '/' + d.slice(6) : d.slice(5).replace('-', '/'); };
+const ymd8 = d => {
+  const m = /^(?:\d{4})-?(\d{2})-?(\d{2})$/.exec(String(d));
+  return m ? m[1] + '/' + m[2] : '—';
+};
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const shTxt = sh => sh % 1000 === 0 ? fmt(sh / 1000) + ' 張' : (sh >= 1000 ? fmt(Math.floor(sh / 1000)) + ' 張 ' + fmt(sh % 1000) + ' 股' : fmt(sh) + ' 股');
 // v2.10：讀過的放記憶體（不用每次重新解析）；手機儲存空間滿了就先清掉可以重抓的大資料再存，避免「快取存不進去 → 每次切頁都要等伺服器」
@@ -407,12 +436,13 @@ const ls = { get(k, d){ if (LSM.has(k)) { const v = LSM.get(k); return v === und
 (() => { try { const ks = []; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (/^ma_gx_/.test(k) && (localStorage.getItem(k) || '').length > 60000) ks.push(k); } ks.forEach(k => localStorage.removeItem(k)); } catch(e){} })();
 // ====================== 配對（伺服器網址＋金鑰，只存在這支手機）======================
 let CFG = (() => { try { return JSON.parse(localStorage.getItem('atlas_cfg') || 'null'); } catch(e){ return null; } })();
+const paired = () => !!(CFG || window.__testApi);
 function readPair(str){
   const i = String(str || '').indexOf('#'); if (i < 0) return null;
   const h = new URLSearchParams(String(str).slice(i + 1)); const u = h.get('u'), k = h.get('k');
   return u && k && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u) && /^[0-9a-f]{32,}$/.test(k) ? {u, k} : null;
 }
-(function(){ const c = readPair(location.href); if (c){ CFG = c; try{ localStorage.setItem('atlas_cfg', JSON.stringify(c)); }catch(e){} } })();
+(function(){ const c = readPair(location.href); if (c){ CFG = c; try{ localStorage.setItem('atlas_cfg', JSON.stringify(c)); history.replaceState(null, '', location.pathname + location.search); }catch(e){} } })();
 const loading = (t) => `<div class="load"><div class="spin"></div>${esc(t || '載入中…')}</div>`;
 function toast(t, ms){ const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2200); }
 let ACTIVE = 0;   // 使用者正在等的請求數（背景預抓會讓路）
@@ -427,7 +457,7 @@ async function rawCall0(op, args){
   catch(e){ throw new Error(e.name === 'AbortError' ? '連線逾時，請再試一次' : '網路連不上，請檢查網路'); }
   finally { clearTimeout(t); }
   let j; try { j = await r.json(); } catch(e){ throw new Error('伺服器忙線（' + r.status + '），請再試一次'); }
-  if (!j.ok && j.error === 'AUTH'){ pairScreen('金鑰不對或已更換，請用新的配對連結'); throw new Error('需要重新配對'); }
+  if (!j.ok && j.error === 'AUTH'){ CFG = null; try { localStorage.removeItem('atlas_cfg'); } catch(e){} pairScreen('金鑰不對或已更換，請用新的配對連結'); throw new Error('需要重新配對'); }
   if (!j.ok) throw new Error(j.error);
   diag(op, 'Apps Script', Date.now() - t0, true);
   return j.data;
@@ -439,14 +469,17 @@ function diag(op, src, ms, ok){ const d = DIAG[op] = DIAG[op] || {n: 0, sum: 0};
 const SWR = {estList: 1, indList: 1, repList: 1, enList: 1, txList: 1, assets: 1};
 const WRITE = /^(tx|en|ac)(Save|Del|Batch|Calibrate)$|^snapNow$|^init$|^saveSettings$|^media(Set|Req)$|^list(Add|Del|Move|Create|Rename|Drop|Reorder)$/;
 const FRESH_MS = 60000, INFL = {}, RC = {};
-let MUT = 0, SEQ = 0, RR = null;
+let generation = 0, MUT = ls.get('mut', 0), SEQ = 0, RR = null;
 // v2.11：短時間內重複要同一份資料 → 直接用記憶體裡的（同時要的也只發一次）；有寫入（記帳、改清單）就作廢
 const TTL = {kline: 300000, stockMore: 600000, stockMe: 120000, stockFiles: 600000, mopsLive: 60000, homeInfo: 120000, homeFast: 20000,
   lists: 120000, holdPerf: 600000, stockMap: 3600000, repOf: 300000};
 const MC = new Map();
 function call(op, args){
   args = args || {};
-  if (WRITE.test(op)){ MUT = Date.now(); MC.clear(); return rawCall(op, args); }
+  if (WRITE.test(op)){
+    invalidateReads();
+    return rawCall(op, args).finally(invalidateReads);
+  }
   if (SWR[op] && !args.offset) return swr(op, args, true);
   const fetchOp = () => QXOPS[op] && QX() ? qxCall(op, args).then(r => r || rawCall(op, args)) : rawCall(op, args);   // 公開行情先走 Cloudflare，失敗才這一筆退回 Apps Script
   if (!TTL[op]) return fetchOp();
@@ -459,10 +492,23 @@ function call(op, args){
 }
 const QXOPS = {quotes: 1, rt: 1, tick: 1, live: 1, kline: 1};
 function ckey(op, args){ return op + JSON.stringify(args); }
+function invalidateReads(){
+  generation++; MUT = Date.now(); ls.set('mut', MUT);
+  MC.clear();
+  Object.keys(INFL).forEach(k => delete INFL[k]);
+}
 function fetchFresh(op, args){
   const k = ckey(op, args);
   if (INFL[k]) return INFL[k];
-  return (INFL[k] = rawCall(op, args).then(d => { const e = {d, t: Date.now()}; RC[k] = e; ls.set('rc_' + k, e); return d; }).finally(() => { delete INFL[k]; }));
+  const version = generation;
+  const p = rawCall(op, args).then(d => {
+    if (version === generation){
+      const e = {d, t: Date.now()}; RC[k] = e; ls.set('rc_' + k, e);
+    }
+    return d;
+  }).finally(() => { if (INFL[k] === p) delete INFL[k]; });
+  INFL[k] = p;
+  return p;
 }
 function swr(op, args, live){
   const k = ckey(op, args), hit = RC[k] || ls.get('rc_' + k, null);
@@ -470,17 +516,19 @@ function swr(op, args, live){
   if (valid && Date.now() - hit.t < FRESH_MS) return Promise.resolve(hit.d);
   const p = fetchFresh(op, args);
   if (!valid) return p;   // 剛改過資料或沒有快取 → 等最新的
-  if (live){ const v0 = VIEW, s0 = SEQ, old = JSON.stringify(hit.d);
-    p.then(d => { if (VIEW === v0 && SEQ === s0 && JSON.stringify(d) !== old) rerender(); }).catch(() => {}); }
+  if (live){ const version = generation, v0 = VIEW, s0 = SEQ, old = JSON.stringify(hit.d);
+    p.then(d => { if (version === generation && VIEW === v0 && SEQ === s0 && JSON.stringify(d) !== old) rerender(); }).catch(() => {}); }
   return Promise.resolve(hit.d);
 }
 function rerender(){
+  const seq = SEQ;
   clearTimeout(RR);
   RR = setTimeout(() => {
+    if (seq !== SEQ || !VIEWS()[VIEW]) return;
     const ae = document.activeElement;
     if ($('.mask') || (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) return;
     const y = window.scrollY; const f = Fab(); if (f) f.remove(); destroyCharts();
-    VIEWS()[VIEW](VIEW === 'stock' ? (SUB.code || undefined) : VIEW === 'est' ? CUR.arg : undefined);
+    renderView(VIEW === 'stock' ? (SUB.code || undefined) : VIEW === 'info' ? undefined : (CUR.arg || undefined));
     requestAnimationFrame(() => window.scrollTo(0, y));
   }, 60);
 }
@@ -490,8 +538,8 @@ function prefetchAll(){
   if (Date.now() - PREF < FRESH_MS) return; PREF = Date.now();
   const jobs = [['estList', {days: SUB.estDays || 3, mineOnly: !!SUB.estMine}], ['repList', {limit: 60}], ['indList', {offset: 0, limit: 40, q: ''}],
     ['enList', {month: SUB.month || today().slice(0, 7)}], ['txList', {}], ['assets', {}]];
-  jobs.forEach(([op, a], i) => setTimeout(async () => { await idle(); const hit = RC[ckey(op, a)] || ls.get('rc_' + ckey(op, a), null); if (!hit || Date.now() - hit.t > FRESH_MS) fetchFresh(op, a).catch(() => {}); }, 300 * i));
-  call('lists').then(d => { LISTS = d; ls.set('lists', d); prefetchStocks(); }).catch(() => {});
+  jobs.forEach(([op, a], i) => setTimeout(async () => { await idle(); const hit = RC[ckey(op, a)] || ls.get('rc_' + ckey(op, a), null); if (!hit || hit.t <= MUT || Date.now() - hit.t > FRESH_MS) fetchFresh(op, a).catch(() => {}); }, 300 * i));
+  call('lists').then(d => { LISTS = d; ls.set('lists', d); return prefetchStocks(); }).catch(() => {});
   loadCharts().catch(() => {});
   gh('rank.json', 1800000).catch(() => {});
 }
@@ -503,11 +551,11 @@ async function kcPut(code, k){ try { const c = await caches.open(KC); await c.pu
 async function prefetchWlK(codes, limit){
   if (!QX() || !codes || !codes.length) return;
   const td = today(), todo = [];
-  for (const c of codes.slice(0, limit || 24)){ if (KPREF.has(c)) continue; const h = await kcGet(c); if (!h || h.d !== td){ KPREF.add(c); todo.push(c); } }
+  for (const c of codes.slice(0, limit || 24)){ if (KPREF.has(c)) continue; const h = await kcGet(c); if (!KPREF.has(c) && (!h || h.d !== td)){ KPREF.add(c); todo.push(c); } }
   if (!todo.length) return;
   let i = 0;
   const worker = async () => { while (i < todo.length){ const c = todo[i++];
-    try { const d = await qxCall('kline', {code: c}); if (d && d.k) await kcPut(c, d.k); else KPREF.delete(c); } catch(e){ KPREF.delete(c); } } };
+    try { const d = await qxCall('kline', {code: c}); if (d && d.k) await kcPut(c, d.k); } catch(e){} finally { KPREF.delete(c); } } };
   await Promise.all([worker(), worker(), worker()]);
 }
 async function prefetchStocks(){
@@ -534,7 +582,12 @@ async function takeWarmLive(code){
   return call('live', {code});
 }
 function pairScreen(msg){
-  VIEW = 'pair'; stopLive();
+  VIEW = 'pair'; SEQ++; NAV = []; SUB.code = null; stopLive(); destroyCharts();
+  clearInterval(REPT); REPT = null;
+  $$('.fab, .mask').forEach(el => el.remove());
+  $$('#nav button').forEach(b => b.classList.remove('on'));
+  $('#btnBack').hidden = true;
+  $('#main').className = '';
   $('#ttl').textContent = 'Atlas';
   $('#main').innerHTML = `<div class="card"><h3>🔐 第一次使用：配對這支手機</h3>
     ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
@@ -544,9 +597,17 @@ function pairScreen(msg){
   $('#pb').onclick = async () => {
     const c = readPair($('#pl').value.trim());
     if (!c) return toast('連結格式不對，請整串貼上', 3000);
-    CFG = c; try{ localStorage.setItem('atlas_cfg', JSON.stringify(c)); }catch(e){}
+    CFG = c; const button = $('#pb'); button.disabled = true;
     $('#pb').textContent = '確認中…';
-    try { await call('ping'); toast('✅ 配對成功'); go('home'); } catch(e){ if (CFG) toast(e.message, 3500); $('#pb').textContent = '配對'; }
+    try {
+      await call('ping');
+      if (CFG !== c) return;
+      try { localStorage.setItem('atlas_cfg', JSON.stringify(c)); } catch(e){ toast('瀏覽器無法儲存，下次需重新配對'); }
+      if (button.isConnected){ toast('✅ 配對成功'); go('home', undefined, {tab: true}); }
+    } catch(e){
+      if (CFG === c) CFG = null;
+      if (button.isConnected){ toast(e.message, 3500); button.disabled = false; button.textContent = '配對'; }
+    }
   };
 }
 const C = () => { const s = getComputedStyle(document.documentElement); const g = k => s.getPropertyValue(k).trim(); return {up:g('--up'), down:g('--down'), tx:g('--tx'), sub:g('--sub'), line:g('--line'), card:g('--card'), pri:g('--pri')}; };
@@ -554,7 +615,18 @@ const C = () => { const s = getComputedStyle(document.documentElement); const g 
 // ====================== GitHub 每日籌碼資料（證交所／櫃買官方數字，收盤後算好）======================
 const GH = 'https://raw.githubusercontent.com/k6107055/stock-screener/chips-data/';
 const GHM = {};
-async function gh(path, maxAge){
+const publicReads = new Map();
+function shareRead(key, fn){
+  if (!publicReads.has(key)){
+    const pending = fn().finally(() => publicReads.delete(key));
+    publicReads.set(key, pending);
+  }
+  return publicReads.get(key);
+}
+function gh(path, maxAge){
+  return shareRead('gh_' + path, () => readChips(path, maxAge));
+}
+async function readChips(path, maxAge){
   const k = 'gh_' + path, hit = GHM[k] || ls.get(k, null);
   if (hit && Date.now() - hit.t < (maxAge || 1800000)) return hit.d;
   try {
@@ -571,14 +643,15 @@ async function smap(){
   if (SMAP && SMAP.t && Date.now() - SMAP.t < 3 * 86400000) return SMAP.m;
   try { const m = await call('stockMap'); SMAP = {t: Date.now(), m}; ls.set('smap', SMAP); return m; } catch(e){ return (SMAP && SMAP.m) || {}; }
 }
-const sname = c => (SMAP && SMAP.m && SMAP.m[c]) || '';
+const rankNames = new Map();
+const sname = c => (SMAP && SMAP.m && SMAP.m[c]) || rankNames.get(c) || '';
 const cn = (c, n) => `${esc(c)} ${esc(n || sname(c))}`;
 
 // ====================== 導覽（記住上次離開的頁面）======================
 let VIEW = 'stock', SUB = ls.get('sub', {});
 // ====================== 即時報價引擎（v2.1）======================
 // 一次只跑一個：回來了才排下一次（不會塞車），間隔 2.5 秒；從背景切回來馬上更新；收盤後只抓一次
-const isMkt = () => { const t = new Date(Date.now() + 8 * 3600e3), wd = t.getUTCDay(), hm = t.getUTCHours() * 100 + t.getUTCMinutes(); return wd >= 1 && wd <= 5 && hm >= 830 && hm <= 1335; };
+const isMkt = () => { const t = new Date(Date.now() + 8 * 3600e3), wd = t.getUTCDay(), hm = t.getUTCHours() * 100 + t.getUTCMinutes(); return wd >= 1 && wd <= 5 && hm >= 900 && hm <= 1330; };
 const LIVE_GAP = 1800;
 let LJ = null;
 function setLive(fn){ stopLive(); LJ = {fn, timer: null, busy: false, ok: 0, err: 0}; runLive(); }
@@ -611,6 +684,14 @@ const SCR = {};                               // 每個分頁記住捲到哪
 const TITLES = {home:'庫存', stock:'自選', pick:'籌碼選股', info:'資訊', book:'記帳', asset:'資產', est:'法人預估紀錄', idx:'指數', note:'影音筆記', cyc:'產業循環'};
 const VIEWS = () => ({home: vHome, stock: vStock, pick: vPick, info: vInfo, book: vBook, asset: vAsset, est: vEst, idx: vIdx, note: vNote, cyc: vCyc});
 // opt.tab＝從下方分頁列切換（清空上一頁）；opt.back＝返回；opt.same＝同一頁重新整理
+function renderView(arg){
+  const seq = SEQ;
+  const fail = e => {
+    if (seq !== SEQ) return;
+    $('#main').innerHTML = `<div class="err">${esc(e.message || '載入失敗')}，請按 ↻ 重試</div>`;
+  };
+  try { Promise.resolve(VIEWS()[VIEW](arg)).catch(fail); } catch(e){ fail(e); }
+}
 function go(v, arg, opt){
   opt = opt || {};
   const key = CUR.v + '|' + (CUR.arg || '');
@@ -625,9 +706,10 @@ function go(v, arg, opt){
   const f = Fab(); if (f) f.remove();
   if (v !== 'stock') SUB.code = null;
   ls.set('last', {v, arg: arg || null}); ls.set('sub', SUB);
-  VIEWS()[v](arg);
+  renderView(arg);
   const y = opt.same ? window.scrollY : (opt.back ? opt.y : (opt.tab ? (SCR[v + '|'] || 0) : 0)) || 0;
-  window.scrollTo(0, y); requestAnimationFrame(() => window.scrollTo(0, y)); setTimeout(() => { if (window.scrollY < y) window.scrollTo(0, y); }, 400);
+  const target = CUR;
+  window.scrollTo(0, y); requestAnimationFrame(() => { if (CUR === target) window.scrollTo(0, y); }); setTimeout(() => { if (CUR === target && window.scrollY < y) window.scrollTo(0, y); }, 400);
   $('#btnBack').hidden = !canBack();
 }
 const canBack = () => NAV.length > 0 || (VIEW === 'stock' && !!SUB.code);
@@ -646,7 +728,7 @@ $$('#nav button').forEach(b => b.onclick = () => {
   if (v === VIEW && v === 'stock' && SUB.code){ go('stock', undefined, {tab: true}); return; }
   go(v, undefined, {tab: true});
 });
-function refreshView(){ ls.set('home', null); go(VIEW, VIEW === 'stock' ? SUB.code : (VIEW === 'est' || VIEW === 'idx' || VIEW === 'note' || VIEW === 'cyc') ? CUR.arg : undefined, {same: true}); }
+function refreshView(){ if (VIEW === 'pair') return; invalidateReads(); go(VIEW, VIEW === 'stock' ? SUB.code : (VIEW === 'est' || VIEW === 'idx' || VIEW === 'note' || VIEW === 'cyc') ? CUR.arg : undefined, {same: true}); }
 $('#btnRef').onclick = refreshView;
 $('#btnBack').onclick = back;
 $('#ttl').onclick = () => window.scrollTo({top: 0, behavior: 'smooth'});
@@ -735,7 +817,9 @@ function loadCharts(){
   LWC = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lwc-4.1.3.js'; s.onload = res; s.onerror = () => { LWC = null; rej(new Error('圖表載入失敗')); }; document.head.appendChild(s); });
   return LWC;
 }
-function destroyCharts(){ CHARTS.forEach(c => { try{ c.remove(); }catch(e){} }); CHARTS = []; }
+let finObserver = null;
+function destroyCharts(){
+  if (finObserver){ finObserver.disconnect(); finObserver = null; } CHARTS.forEach(c => { try{ c.remove(); }catch(e){} }); CHARTS = []; }
 function mkChart(el, opt){
   const c = C();
   const ch = LightweightCharts.createChart(el, Object.assign({
@@ -759,16 +843,38 @@ function spark(vals){
 // ====================== 庫存（首頁）：籌碼K 風格，盤中每 5 秒即時損益 ======================
 let HOMEF = null, HOMEI = null, RTQ = null, HP = null, MKT = null;
 function vHome(){
-  const M = $('#main');
+  const M = $('#main'), seq = SEQ;
+  if (!paired()){
+    M.innerHTML = '<div class="card"><p>尚未配對，配對後即可查看庫存。</p><button class="btn" id="pairHome">前往配對</button></div>';
+    $('#pairHome').onclick = () => pairScreen();
+    return;
+  }
+  let pfError = '', infoError = '';
   HOMEF = ls.get('homeF', null); HOMEI = ls.get('homeI', null); RTQ = null;
   HP = ls.get('hp_' + today(), null); MKT = ls.get('mkt', null);
-  const paint = (stale) => { if (VIEW !== 'home') return; M.innerHTML = homeHtml(HOMEF, HOMEI, stale); bindHome(); };
+  const paint = stale => {
+    if (VIEW !== 'home' || seq !== SEQ) return;
+    M.innerHTML = homeHtml(HOMEF, HOMEI, stale, pfError, infoError);
+    bindHome();
+    const retry = $('#homeRetry'); if (retry) retry.onclick = refreshView;
+  };
   if (HOMEF || HOMEI) paint(true); else M.innerHTML = loading('載入中…');
   let pending = 2;
-  const done = () => { if (--pending === 0){ paint(false); setTimeout(prefetchAll, 800); } };
+  const done = () => { if (--pending === 0 && seq === SEQ){ paint(false); setTimeout(prefetchAll, 800); } };
   if (HOMEF && HOMEF.pf) startRt();   // 先用上次的持股清單馬上開始跳價，不等伺服器算完
-  call('homeFast').then(d => { HOMEF = d; ls.set('homeF', d); ls.set('hasBot', !!d.hasBot); paint(pending > 1); if (d.needSetup) welcome(); if (!LJ) startRt(); loadPerf(); }).catch(e => toast('持股載入失敗：' + e.message, 3500)).finally(done);
-  call('homeInfo').then(d => { HOMEI = d; ls.set('homeI', d); paint(pending > 1); }).catch(e => toast('資訊載入失敗：' + e.message, 3500)).finally(done);
+  call('homeFast').then(d => {
+    if (seq !== SEQ) return;
+    if (!d || !d.pf || !Array.isArray(d.pf.hold)) throw new Error('未取得持股資料');
+    HOMEF = d; ls.set('homeF', d); ls.set('hasBot', !!d.hasBot);
+    if (d.needSetup) welcome();
+    if (!LJ) startRt();
+    loadPerf().catch(() => {});
+  }).catch(e => { pfError = '持股載入失敗：' + e.message; }).finally(() => { done(); if (pending) paint(true); });
+  call('homeInfo').then(d => {
+    if (seq !== SEQ) return;
+    if (!d || !(d.est || d.ind || d.rep)) throw new Error('未取得消息');
+    HOMEI = d; ls.set('homeI', d);
+  }).catch(e => { infoError = '資訊載入失敗：' + e.message; }).finally(() => { done(); if (pending) paint(true); });
   gh('market.json', 600000).then(m => { MKT = m; ls.set('mkt', m); paintIdx(); }).catch(() => {});
 }
 // 盤中：每 5 秒抓持股報價＋指數，直接在手機上算損益（不用整頁重抓）
@@ -793,7 +899,8 @@ function holdModel(){
   let mv = 0, cost = 0, day = 0, unreal = 0;
   const rows = pf.hold.map(h0 => {
     const h = Object.assign({}, h0), q = RTQ && RTQ.q && RTQ.q[h.code];
-    const sc = h0.mv ? (h0.mv - h0.unreal - h0.cost) / h0.mv : 0;
+    h.cost = Number(h0.cost); h.shares = Number(h0.shares);
+    const sc = h0.mv && h0.unreal != null ? (h0.mv - h0.unreal - h0.cost) / h0.mv : 0;
     if (q && q.p){ h.price = q.p; if (q.y) h.prev = q.y; }
     h.mv = h.price * h.shares; h.unreal = Math.round(h.mv * (1 - sc) - h.cost);
     h.ret = h.cost ? h.unreal / h.cost * 100 : null;
@@ -820,7 +927,7 @@ const HCOLS = {
 function cellHtml(k, h){
   switch (k){
     case 'day': return `<b class="${cls(h.day)} m">${sgn(h.day)}${fmt(h.day)}</b>`;
-    case 'chgPct': return `<b class="${cls(h.chgPct)}" data-px="${h.code}">${fp(h.price)}</b><br>${h.prev ? `<span class="${cls(h.chgPct)}">${sgn(h.price - h.prev)}${fp(Math.round((h.price - h.prev) * 100) / 100)}</span> ` : ''}${pctC(h.chgPct, true)}`;
+    case 'chgPct': return `<b class="${cls(h.chgPct)}" data-px="${esc(h.code)}">${fp(h.price)}</b><br>${h.prev ? `<span class="${cls(h.chgPct)}">${sgn(h.price - h.prev)}${fp(Math.round((h.price - h.prev) * 100) / 100)}</span> ` : ''}${pctC(h.chgPct, true)}`;
     case 'unreal': return `<b class="${cls(h.unreal)} m">${sgn(h.unreal)}${fmt(h.unreal)}</b><br>${pctC(h.ret)}`;
     case 'r5': case 'r20': case 'rY': return `<b>${pctC(h[k])}</b>`;
     case 'weight': return `<b>${fp(Math.round(h.weight * 10) / 10)}%</b>`;
@@ -850,7 +957,7 @@ function holdHtml(){
   const open = RTQ ? RTQ.open : F.open;
   let h = `<div class="card" id="hsum"><div class="sum3">
     <div id="goPnl" style="cursor:pointer"><span class="sub">今日損益 ›</span><b class="${cls(m.day)} m">${sgn(m.day)}${fmt(m.day)}</b><small>${pctC(m.dayPct)}</small></div>
-    <div><span class="sub">累積損益</span><b class="${cls(m.unreal)} m">${sgn(m.unreal)}${fmt(m.unreal)}</b><small>${pctC(m.ret)}</small></div>
+    <div><span class="sub">未實現損益</span><b class="${cls(m.unreal)} m">${sgn(m.unreal)}${fmt(m.unreal)}</b><small>${pctC(m.ret)}</small></div>
     <div><span class="sub">股票市值</span><b class="m">${fmt(m.mv)}</b><small class="sub">成本 <span class="m">${fmt(m.cost)}</span></small></div></div>
     ${donutHtml(m.rows, m.mv)}
     <div class="tabsm" id="hcs" style="margin-top:10px">${[['rt', '即時'], ['rng', '區間漲幅'], ['hold', '持有']].map(([k, t]) => `<button data-k="${k}" class="${set === k ? 'on' : ''}">${t}</button>`).join('')}
@@ -881,20 +988,24 @@ function idxHtml(){
   const IXK = {'加權': 'twse', '櫃買': 'otc', '台指期': 'fut'};
   const one = (n, x, sub) => x ? `<div data-ix="${IXK[n]}"><span class="sub">${n}</span><b class="${cls(x.chg)}">${fmt(x.p, x.p > 10000 && n === '台指期' ? 0 : 2)}</b><small class="${cls(x.chg)}">${sgn(x.chg)}${fp(x.chg)}（${sgn(x.pct)}${fp(x.pct)}%）</small>${sub ? `<small class="sub">${sub}</small>` : ''}</div>` : `<div data-ix="${IXK[n]}"><span class="sub">${n}</span><b>—</b></div>`;
   const f = ix.fut, basis = f && ix.twse ? Math.round(f.p - ix.twse.p) : null;
-  const fsub = (nightFut() ? '夜盤・' : '') + (basis != null ? (basis >= 0 ? '正價差 ' : '逆價差 ') + money(Math.abs(basis)) : '');
+  const fsub = (nightFut() ? '夜盤・' : '') + (basis != null ? (basis >= 0 ? '正價差 ' : '逆價差 ') + '<span class="' + cls(basis) + '">' + fmt(Math.abs(basis)) + '</span>' : '');
   let h = `<div class="idx">${one('加權', ix.twse)}${one('櫃買', ix.otc)}${one('台指期', f, fsub)}</div>`;
   if (MKT){ const mo = MKT.money || {};
-    h += `<div class="brd">${esc(ymd8(MKT.d.replace(/-/g, '')))} 收盤：上漲 <span class="up">${MKT.up}</span>・下跌 <span class="down">${MKT.down}</span>${mo.f != null ? `・外資 ${money(mo.f)} 億・投信 ${money(mo.t)} 億・自營 ${money(mo.dl)} 億` : ''}</div>`; }
+    h += `<div class="brd">${esc(ymd8(MKT.d))} 收盤：上漲 <span class="up">${esc(MKT.up)}</span>・下跌 <span class="down">${esc(MKT.down)}</span>${mo.f != null ? `・外資 ${money(mo.f)} 億・投信 ${money(mo.t)} 億・自營 ${money(mo.dl)} 億` : ''}</div>`; }
   return h;
 }
 function paintIdx(){ const e = $('#hidx'); if (e) morph(e, idxHtml()); }
-function homeHtml(F, I, stale){
+function homeHtml(F, I, stale, pfError, infoError){
   F = F || {}; I = I || {};
   const pf = F.pf || {hold: []}, as = F.as || {}, est = I.est || {}, ind = I.ind || {}, rep = I.rep || [];
   let h = '';
   if (stale) h += `<div class="sub" style="margin:-2px 2px 8px">⏳ 更新中…（先顯示上次的資料）</div>`;
   (F.errs || []).concat(I.errs || []).forEach(e => h += `<div class="err">⚠️ ${esc(e)}</div>`);
-  h += `<div id="hwrap">${holdHtml()}</div>`;
+  if (pfError || infoError){
+    const errors = [pfError, infoError].filter(Boolean).map(esc).join('<br>');
+    h += `<div class="err">${errors}${(pfError && F.pf) || (infoError && I.rep) ? '<br>保留上次資料' : ''} <button class="btn sm" id="homeRetry">重試</button></div>`;
+  }
+  if (F.pf || !pfError) h += `<div id="hwrap">${holdHtml()}</div>`;
   if (I.est || I.ind || I.rep){
     const my = {}; pf.hold.forEach(x => my[x.code] = 1); (LISTS ? LISTS.lists : []).forEach(l => l.codes.forEach(c => my[c] = my[c] || 2));
     const myRep = rep.filter(r => my[r.code]).slice(0, 4), mine = est.mine || [];
@@ -903,8 +1014,8 @@ function homeHtml(F, I, stale){
     if (myRep.length) h += `<div class="sub" style="margin-top:8px">我的股票有新報告：</div>` + myRep.map(repRow).join('');
     if (!mine.length && !myRep.length) h += `<div class="empty">今天你的持股和自選股沒有新消息 👍</div>`;
     h += `</div>`;
-    h += `<div class="card row" id="goInfo" style="cursor:pointer;padding:14px"><div class="l"><div class="nm">📰 今天全市場</div><div class="sub">法人上修 ${est.nUp != null ? est.nUp : '—'}・下修 ${est.nDown != null ? est.nDown : '—'}・產業研究包 ${(ind.items || []).length} 篇・報告 ${rep.length} 份</div></div><div class="r" style="font-size:20px;color:var(--sub)">›</div></div>`;
-  } else h += `<div class="card">${loading('讀取跟我有關的消息…')}</div>`;
+    h += `<div class="card row" id="goInfo" style="cursor:pointer;padding:14px"><div class="l"><div class="nm">📰 今天全市場</div><div class="sub">法人上修 ${est.nUp != null ? fmt(est.nUp) : '—'}・下修 ${est.nDown != null ? fmt(est.nDown) : '—'}・產業研究包 ${(ind.items || []).length} 篇・報告 ${rep.length} 份</div></div><div class="r" style="font-size:20px;color:var(--sub)">›</div></div>`;
+  } else if (!infoError) h += `<div class="card">${loading('讀取跟我有關的消息…')}</div>`;
   if (F.as){
     h += `<div class="card" id="goAsset" style="cursor:pointer"><div class="sub" style="display:flex">淨資產<span class="privhint" style="margin-left:auto">點右上 🙈 顯示金額</span></div><div class="mid">${mk(fmt(as.net))}</div>
       ${as.snaps && as.snaps.length > 1 ? `<div class="m">${spark(as.snaps.concat([as.net]))}</div>` : ''}
@@ -912,7 +1023,7 @@ function homeHtml(F, I, stale){
       <div class="kv"><span class="sub">現金</span><b>${mk(fmt(as.cash))}</b></div>
       <div class="kv"><span class="sub">負債</span><b>${mk(fmt(as.debt))}</b></div></div></div>`;
   }
-  h += `<div class="sub" style="text-align:center">更新：${esc(F.at || '')}・${esc(F.ver || '')}</div>`;
+  if (F.at || F.ver) h += `<div class="sub" style="text-align:center">更新：${esc([F.at, F.ver].filter(Boolean).join('・'))}</div>`;
   return h;
 }
 // 每日損益（點「今日損益」）
@@ -936,8 +1047,8 @@ async function openPnl(){
 }
 const estRow = x => `<div class="row" data-est="${esc(x.code)}"><div class="l"><div class="nm">${cn(x.code, x.name)}${x.mine === 'hold' || x.hold ? '<span class="tag h">持股</span>' : ''}${x.mine === 'watch' || (x.watch && !x.hold) ? '<span class="tag w">自選</span>' : ''}${x.init ? '<span class="tag">初評</span>' : ''}</div>
   <div class="sub">${esc(x.y)} EPS ${fp(x.prev)} → <b style="color:var(--tx)">${fp(x.eps)}</b>${x.close ? '・收 ' + fp(x.close) : ''}</div></div><div class="r">${x.pct == null ? '' : `<span class="pill ${cls(x.pct)}">${sgn(x.pct)}${fp(x.pct)}%</span>`}</div></div>`;
-const artHtml = (a, wd) => `<div class="art">${wd ? '<span class="sub">' + ymd8(a.d) + '</span> ' : ''}<span class="tag">${esc(a.cat)}</span> <a href="${esc(a.url)}" target="_blank">${esc(a.title)}</a><p>${esc(a.sum)}</p></div>`;
-const repRow = r => `<div class="row"><div class="l"><a class="nm" href="${esc(r.url)}" target="_blank" style="text-decoration:none;color:var(--tx)">${cn(r.code, r.sname)}</a><div class="sub">${esc(r.name)}</div></div><div class="r sub">${esc(r.d)}<br><button class="btn sm g" data-code="${esc(r.code)}">個股頁</button></div></div>`;
+const artHtml = (a, wd) => `<div class="art">${wd ? '<span class="sub">' + ymd8(a.d) + '</span> ' : ''}<span class="tag">${esc(a.cat)}</span> <a href="${safeHref(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a><p>${esc(a.sum)}</p></div>`;
+const repRow = r => `<div class="row"><div class="l"><a class="nm" href="${safeHref(r.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:var(--tx)">${cn(r.code, r.sname)}</a><div class="sub">${esc(r.name)}</div></div><div class="r sub">${esc(r.d)}<br><button class="btn sm g" data-code="${esc(r.code)}">個股頁</button></div></div>`;
 function bindHome(){
   bindCodes($('#main'));
   bindHoldEvents();
@@ -965,6 +1076,13 @@ document.addEventListener('click', e => { const el = e.target.closest && e.targe
 const IXN = {twse: '加權指數', otc: '櫃買指數', fut: '台指期'};
 const futOpen = () => { const t = new Date(Date.now() + 8 * 3600e3), wd = t.getUTCDay(), hm = t.getUTCHours() * 100 + t.getUTCMinutes(); return (wd >= 1 && wd <= 5 && hm >= 845 && hm <= 1345) || nightFut(); };
 let IX = null; const IXM = {};   // 指數頁資料放記憶體：切出去再回來直接秀
+async function publicIndex(){
+  const r = await call('quotes', {codes: [], idx: 1});
+  if (!r.idx || !Object.keys(r.idx).length) throw new Error('暫時無法取得指數');
+  IDXQ = r.idx; ls.set('idx', IDXQ);
+  paintIdx(); paintIxQ();
+  return isMkt() ? true : futOpen() ? 'slow' : false;
+}
 function vIdx(s){
   if (!IXN[s]) s = 'twse';
   const M = $('#main');
@@ -976,8 +1094,15 @@ function vIdx(s){
     <div class="card"><div class="tabsm" id="ixt">${[['intr', '分時'], ['d', '日K'], ['w', '週K'], ['m', '月K']].map(([k, t]) => `<button data-k="${k}" class="${SUB.ixkt === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     ${s === 'fut' ? `<div class="tabsm" id="ixs"></div>` : ''}<div class="legend" id="klg"></div><div class="chart" id="ck"></div><div class="sub" id="ixsrc" style="margin-top:6px"></div></div>
     <div class="sub" style="padding:0 4px 12px">💡 點上方「分時／日K／週K／月K」切換${s === 'fut' ? '；台指期日盤 08:45～13:45、夜盤 15:00～隔天 05:00，K 線可分開看' : ''}。</div>`;
-  $$('#ixt button').forEach(b => b.onclick = () => { SUB.ixkt = b.dataset.k; saveSub(); $$('#ixt button').forEach(y => y.classList.toggle('on', y === b)); ixDraw(); });
-  paintIxQ(); loadCharts().then(ixDraw).catch(() => { $('#ck').innerHTML = '<div class="empty">圖表載入失敗，按 ↻ 重試</div>'; });
+  $$('#ixt button').forEach(b => b.onclick = () => { if (!paired()) return toast('配對後可查看圖表'); SUB.ixkt = b.dataset.k; saveSub(); $$('#ixt button').forEach(y => y.classList.toggle('on', y === b)); ixDraw(); });
+  paintIxQ();
+  if (!paired()){
+    $('#ck').innerHTML = '<div class="empty">配對後可查看分時與歷史圖表</div>';
+    setLive(publicIndex);
+    return;
+  }
+  loadCharts().then(() => { if (VIEW === 'idx' && IX.s === s) ixDraw(); })
+    .catch(() => { if (VIEW === 'idx' && IX.s === s && $('#ck')) $('#ck').innerHTML = '<div class="empty">圖表載入失敗，按 ↻ 重試</div>'; });
   if (!IX.k || Date.now() - IX.kt > 600000) ixLoadK(s);   // 日K 10 分鐘內看過就不再重抓
   if (s === 'fut') call('rt', {codes: []}).then(r => { if (r.idx && r.idx.twse){ IDXQ = r.idx; ls.set('idx', r.idx); paintIxQ(); } }).catch(() => {});
   setLive(async () => {
@@ -1017,16 +1142,16 @@ function paintIxQ(){
   let p, prev, t = '', o, h, l, extra = '';
   if (s === 'fut'){
     if (it){ p = it.last || it.c[it.c.length - 1]; prev = it.prev; o = it.open; h = it.hi; l = it.lo; t = it.t.length ? new Date((it.t[it.t.length - 1] + 8 * 3600) * 1000).toISOString().slice(11, 16) : ''; }
-    else if (ix.fut){ p = ix.fut.p; prev = ix.fut.p - ix.fut.chg; }
+    else if (ix.fut){ p = ix.fut.p; prev = ix.fut.y || (ix.fut.chg == null ? null : p - ix.fut.chg); t = ix.fut.t || ''; }
     const sp = ix.twse && ix.twse.p, basis = p && sp ? Math.round(p - sp) : null;
     extra = `<div class="grid4"><div><span class="sub">量</span> ${it && it.vol ? fmt(it.vol) : '—'}</div><div><span class="sub">未平倉</span> ${it && it.oi ? fmt(it.oi) : '—'}</div>
       <div style="grid-column:span 2"><span class="sub">${basis == null ? '價差' : basis >= 0 ? '正價差' : '逆價差'}</span> ${basis == null ? '—' : fmt(Math.abs(basis))} 點<span class="sub">（對加權）</span></div></div>`;
   } else {
     const x = ix[s];
-    if (x){ p = x.p; prev = x.y || (x.p - x.chg); t = x.t || ''; }
+    if (x){ p = x.p; o = x.o; h = x.h; l = x.l; prev = x.y || (x.chg == null ? null : x.p - x.chg); t = x.t || ''; }
     else if (it){ p = it.c[it.c.length - 1]; prev = it.prev; }
     if (it && it.c.length){ o = it.o[0]; h = Math.max(...it.h); l = Math.min(...it.l); if (p){ h = Math.max(h, p); l = Math.min(l, p); } }
-    if (s === 'twse' && MKT) extra = `<div class="brd" style="margin-top:8px">${esc(ymd8(MKT.d.replace(/-/g, '')))} 收盤：上漲 <span class="up">${MKT.up}</span>・下跌 <span class="down">${MKT.down}</span>${MKT.money && MKT.money.f != null ? `・外資 ${money(MKT.money.f)} 億・投信 ${money(MKT.money.t)} 億・自營 ${money(MKT.money.dl)} 億` : ''}</div>`;
+    if (s === 'twse' && MKT) extra = `<div class="brd" style="margin-top:8px">${esc(ymd8(MKT.d))} 收盤：上漲 <span class="up">${esc(MKT.up)}</span>・下跌 <span class="down">${esc(MKT.down)}</span>${MKT.money && MKT.money.f != null ? `・外資 ${money(MKT.money.f)} 億・投信 ${money(MKT.money.t)} 億・自營 ${money(MKT.money.dl)} 億` : ''}</div>`;
   }
   const chg = p && prev ? p - prev : null, dg = s === 'fut' ? 0 : 2, gd = s === 'otc' ? 2 : 0;
   const live = s === 'fut' ? futOpen() : isMkt();
@@ -1036,7 +1161,7 @@ function paintIxQ(){
     <div class="sub" style="margin-left:auto;padding-bottom:6px">${live ? '🔴 即時 ' : '已收盤 '}${esc(t)}</div></div>
     <div class="grid4"><div><span class="sub">開</span> <span class="${vc(o, prev)}">${o ? fmt(o, gd) : '—'}</span></div><div><span class="sub">高</span> <span class="${vc(h, prev)}">${h ? fmt(h, gd) : '—'}</span></div><div><span class="sub">低</span> <span class="${vc(l, prev)}">${l ? fmt(l, gd) : '—'}</span></div><div><span class="sub">${s === 'fut' ? '參考' : '昨收'}</span> ${prev ? fmt(prev, gd) : '—'}</div></div>${extra}`);
   const st = $('#ixs');
-  if (st){ const cur = SUB.ixkt === 'intr' ? (IX.sessPick || IX.sess || 'day') : (SUB.ixsk || 'day');
+  if (st && paired()){ const cur = SUB.ixkt === 'intr' ? (IX.sessPick || IX.sess || 'day') : (SUB.ixsk || 'day');
     st.innerHTML = [['day', '日盤'], ['night', '夜盤']].map(([k, t]) => `<button data-s="${k}" class="${cur === k ? 'on' : ''}">${t}${SUB.ixkt === 'intr' && IX.now === k ? ' 🔴' : ''}</button>`).join('');
     $$('#ixs button').forEach(b => b.onclick = () => { const k = b.dataset.s;
       if (SUB.ixkt === 'intr'){ IX.sessPick = k === IX.now ? null : k; IX.intr = null; ixDraw(); ixLoadIntr('fut', IX.sessPick).catch(e => toast(e.message)); }
@@ -1064,7 +1189,7 @@ function ixIntrChart(it){
   if (!it || !it.t.length){ $('#ck').innerHTML = `<div class="empty">${it === undefined || it === null ? loading('讀取分時…') : '這個時段還沒有成交'}</div>`; return; }
   const ch = mkChart($('#ck'), {timeScale: {borderVisible: false, timeVisible: true, secondsVisible: false}, localization: {locale: 'zh-TW'}});
   KCH = ch;
-  const last = it.c[it.c.length - 1], prev = it.prev || it.c[0], col = last >= prev ? c.up : c.down;
+  const last = it.c[it.c.length - 1], prev = it.prev || it.c[0], col = !it.prev || last === prev ? c.sub : last > prev ? c.up : c.down;
   KSER = ch.addAreaSeries({lineColor: col, topColor: col + '40', bottomColor: col + '05', lineWidth: 2, priceLineVisible: false, priceFormat: {type: 'price', precision: IX.s === 'fut' ? 0 : 2, minMove: IX.s === 'fut' ? 1 : 0.01}});
   KSER.setData(it.t.map((t, i) => ({time: t + 8 * 3600, value: it.c[i]})));
   if (prev) KSER.createPriceLine({price: prev, color: '#868e96', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ''});
@@ -1087,18 +1212,23 @@ async function vStock(code){
   if (code){ SUB.code = code; saveSub(); return stockDetail(code); }
   SUB.code = null;
   const M = $('#main');
-  M.innerHTML = `<div id="hidx">${idxHtml()}</div><div class="search"><input id="q" type="search" enterkeyhint="search" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 搜尋股號／股名，按 ＋ 加進目前清單" autocomplete="off"><div class="sugg" id="sugg" hidden></div></div>
+  M.innerHTML = `<div id="hidx">${idxHtml()}</div><div class="search"><input id="q" type="search" aria-label="搜尋股號或股名" enterkeyhint="search" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 搜尋股號／股名，按 ＋ 加進目前清單" autocomplete="off"><div class="sugg" id="sugg" hidden></div></div>
     <div class="ltabs" id="ltabs"></div><div id="wl">${LISTS ? '' : loading()}</div>`;
   if (LISTS) paintLists();
   smap().then(map => bindSearch(map));
-  const startL = () => setLive(async () => { if (VIEW !== 'stock' || SUB.code || !LISTS) return false; await pollLists(); return LISTS.open ? true : nightFut() ? 'slow' : false; });
+  if (!paired()){
+    $('#wl').innerHTML = '<div class="empty">尚未配對，請點設定完成配對</div>';
+    setLive(publicIndex);
+    return;
+  }
+  const startL = () => setLive(async () => { if (VIEW !== 'stock' || SUB.code || !LISTS) return false; await pollLists(); return LISTS.open ? true : futOpen() ? 'slow' : false; });
   if (LISTS) startL();
   refreshLists(true).then(() => { if (!LJ && VIEW === 'stock' && !SUB.code) startL(); });
 }
 function curList(){ const names = ['__hold'].concat((LISTS ? LISTS.lists : []).map(l => l.name)); if (names.indexOf(SUB.list) < 0) SUB.list = names[1] || '__hold'; return SUB.list; }
 async function refreshLists(){
   try { const d = await call('lists'); LISTS = d; ls.set('lists', d); if (VIEW === 'stock' && !SUB.code) paintLists(); }
-  catch(e){ if (!LISTS) $('#wl').innerHTML = `<div class="err">${esc(e.message)}</div>`; else toast(e.message); }
+  catch(e){ if (!$('#wl') || VIEW !== 'stock' || SUB.code) return; if (!LISTS) $('#wl').innerHTML = `<div class="err">${esc(e.message)}</div>`; else toast(e.message); }
 }
 async function pollLists(){
   const codes = Object.keys(LISTS.info);
@@ -1137,7 +1267,7 @@ function rngPct(c, k, p){
 function wlVal(c, k){
   const x = LISTS.info[c] || {}, p = x.p;
   if (k === 'p') return p == null ? null : p;
-  if (k === 'c') return x.c == null ? null : x.c;
+  if (k === 'c') return x.y && p != null ? r2f((p / x.y - 1) * 100) : x.c == null ? null : x.c;
   if (k === 'chg') return chgAmt(p, x.c, x.y);
   if (k === 'v') return x.v == null ? null : x.v;
   return rngPct(c, k, p);
@@ -1146,7 +1276,7 @@ function wlCell(c, k){
   const x = LISTS.info[c] || {}, v = wlVal(c, k);
   const lu = x.u ? x.p >= x.u : x.c != null && x.c >= 9.4, ld = x.dn ? x.p <= x.dn : x.c != null && x.c <= -9.4;
   const lim = lu ? ' lu' : ld ? ' ld' : '';
-  if (k === 'p') return `<b class="${cls(x.c)}${lim}">${fpTick(x.p, x.p)}</b>`;
+  if (k === 'p') return `<b class="${cls(x.y && x.p != null ? x.p - x.y : x.c)}${lim}">${fpTick(x.p, x.p)}</b>`;
   if (v == null) return '<span class="sub">—</span>';
   if (k === 'chg') return `<span class="${cls(v)} tn">${sgn(v)}${fpTick(v, x.p)}</span>`;   // 公開行情：不用 .m（.m 是金額，隱私模式會遮）
   if (k === 'c') return `<span class="${cls(v)}${lim} tn">${sgn(v)}${fp2(Math.round(v * 100) / 100)}%</span>`;
@@ -1270,7 +1400,7 @@ async function stockDetail(code){
   const quick = li && li.p ? {price: li.p, prev: li.y || (li.c != null ? Math.round(li.p / (1 + li.c / 100) * 100) / 100 : null), v: li.v, up: li.u, down: li.dn, d: li.d, t: LISTS.at} : null;
   if (clive && (clive.d === today() || !isMkt())){
     LIVE = Object.assign({}, clive);
-    if (quick && LIVE.q) LIVE.q = Object.assign({}, LIVE.q, {price: quick.price, v: quick.v != null ? quick.v : LIVE.q.v});
+    if (quick && LIVE.q) LIVE.q = Object.assign({}, LIVE.q, {price: quick.price, prev: quick.prev || LIVE.q.prev, v: quick.v != null ? quick.v : LIVE.q.v});
   }
   const kc = await kcGet(code);   // v2.31 預抓好的 K 線（幾毫秒）
   if (SEQ !== mySeq || SUB.code !== code) return;
@@ -1289,7 +1419,7 @@ async function stockDetail(code){
     // ④ 我的持股／交易／清單（要開試算表，比較慢，另外跑）
     call('stockMe', {code}).then(me => { if (VIEW !== 'stock' || SUB.code !== code) return; STK = Object.assign(STK || {}, me); paintMe(code); paintQ(code); }).catch(() => {});
     // ⑥ 📚 資料：雲端檔案＋公告＋YouTube（各自跑，不卡畫面）
-    loadLib(code);
+    loadLib(code).catch(e => { if (SEQ === mySeq) toast(e.message); });
   };
   setTimeout(loadSecondary, 350);
   // ① 報價：馬上開始（優先吃手指按下時偷跑的資料），盤中每 1.8 秒跳一次
@@ -1326,7 +1456,7 @@ async function stockDetail(code){
     $('#ttl').textContent = code + ' ' + (STK.name || sname(code));
     paintQ(code);
     if (window.LightweightCharts) drawMain(code); else loadCharts().then(() => drawMain(code)).catch(() => {});
-  } catch(e){ if (!cached && $('#ck')) $('#ck').innerHTML = `<div class="err">${esc(e.message)}</div>`; else toast(e.message); }
+  } catch(e){ if (SEQ !== mySeq || SUB.code !== code) return; if (!cached && $('#ck')) $('#ck').innerHTML = `<div class="err">${esc(e.message)}</div>`; else toast(e.message); }
 }
 function paintQ(code){ if (!$('#qcard') || !STK) return; if (LIVE && LIVE.q) return paintLive(code, false); $('#qcard').innerHTML = quoteHtml(STK.q, STK); bindQuoteBtns(code, STK); }
 function paintMe(code){
@@ -1362,7 +1492,7 @@ function renderStock(code, d, stale){
   paintMe(code);
   if (MORE) renderMore(code);
   paintRep(code);
-  loadCharts().then(() => { if (SUB.code !== code) return; drawMain(code); drawChips(chipOf(code)); }).catch(() => { $('#ck').innerHTML = '<div class="empty">圖表載入失敗，按 ↻ 重試</div>'; });
+  loadCharts().then(() => { if (SUB.code !== code) return; drawMain(code); drawChips(chipOf(code)); }).catch(() => { if (SUB.code === code && $('#ck')) $('#ck').innerHTML = '<div class="empty">圖表載入失敗，按 ↻ 重試</div>'; });
   $$('#kt button').forEach(x => x.onclick = () => { SUB.kt = x.dataset.k; saveSub(); $$('#kt button').forEach(y => y.classList.toggle('on', y === x)); drawMain(code); drawChips(chipOf(code)); });
   if (LIVE && LIVE.q) paintLive(code, true);
 }
@@ -1389,14 +1519,14 @@ function renderMore(code){
   if (card || docs.raw || docs.memo || docs.folder){
     h += `<div class="card"><h3>📑 報告重點 ${docs.report ? `<span class="sub" style="font-weight:400">${esc(docs.report.date)}</span>` : ''}</h3>
       ${card ? `<div class="scrollx"><table>${card.map((r, i) => `<tr>${r.map(c => i ? `<td style="white-space:normal;text-align:left;vertical-align:top">${esc(c)}</td>` : `<th style="text-align:left">${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>` : ''}
-      <div class="btns" style="margin-top:10px">${docs.raw ? `<a class="btn sm g" style="text-decoration:none" target="_blank" href="${esc(docs.raw.url)}">小助理資料</a>` : ''}
-      ${docs.memo ? `<a class="btn sm g" style="text-decoration:none" target="_blank" href="${esc(docs.memo.url)}">我的筆記</a>` : ''}
-      ${docs.folder ? `<a class="btn sm g" style="text-decoration:none" target="_blank" href="${esc(docs.folder)}">雲端資料夾</a>` : ''}</div></div>`;
+      <div class="btns" style="margin-top:10px">${docs.raw ? `<a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="${safeHref(docs.raw.url)}">小助理資料</a>` : ''}
+      ${docs.memo ? `<a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="${safeHref(docs.memo.url)}">我的筆記</a>` : ''}
+      ${docs.folder ? `<a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="${safeHref(docs.folder)}">雲端資料夾</a>` : ''}</div></div>`;
   }
   if (b.feed && b.feed.length){
     const ic = {'偏多': '🔴', '偏空': '🟢', '中性': '⚪'};
     const fm = feedMerge(b.feed), age = Math.floor((Date.now() - new Date(String(b.feed[0].d).slice(0, 10))) / 864e5);
-    h += `<div class="card"><h3>🤖 小助理更新${age > 14 ? `<span class="sub" style="font-weight:400">最近一則是 ${age} 天前</span>` : ''}</h3>${fm.slice(0, 6).map(f => `<div class="art"><span class="sub">${esc(String(f.d).slice(0, 10))}</span> ${ic[f.cls] || ''}${f.dup.length ? `<span class="sub">（同一件事另有 ${f.dup.length} 則：${f.dup.map(d => d.slice(5).replace('-', '/')).join('、')}）</span>` : ''}<p style="color:var(--tx)">${esc(f.text)}</p></div>`).join('')}</div>`;
+    h += `<div class="card"><h3>🤖 小助理更新${age > 14 ? `<span class="sub" style="font-weight:400">最近一則是 ${age} 天前</span>` : ''}</h3>${fm.slice(0, 6).map(f => `<div class="art"><span class="sub">${esc(String(f.d).slice(0, 10))}</span> ${ic[f.cls] || ''}${f.dup.length ? `<span class="sub">（同一件事另有 ${f.dup.length} 則：${f.dup.map(d => esc(d.slice(5).replace('-', '/'))).join('、')}）</span>` : ''}<p style="color:var(--tx)">${esc(f.text)}</p></div>`).join('')}</div>`;
   }
   if ((d.m_hist && d.m_hist.length) || (d.q_hist && d.q_hist.length)){
     const m = (d.m_hist || []).slice(-6).reverse(), qh = (d.q_hist || []).slice(-6).reverse();
@@ -1417,13 +1547,13 @@ async function loadLib(code){
   LIBX = false; paintLib();
   const done = () => { if (SUB.code === code && LIB && LIB.code === code) paintLib(); };
   call('stockFiles', {code}).then(d => { if (!LIB || LIB.code !== code) return; LIB.files = d; ls.set('lib_' + code, d); done(); })
-    .catch(e => { if (LIB && LIB.code === code){ LIB.fileErr = e.message; done(); } });
+    .catch(e => { if (LIB && LIB.code === code){ LIB.fileErr = e.message || '檔案載入失敗，請重新整理'; done(); } });
   Promise.all([ghx('info-data', 'c/' + code.slice(0, 2) + '.json', 300000).catch(() => ({})), call('mopsLive').catch(() => [])]).then(([g, live]) => {
     if (!LIB || LIB.code !== code) return;
-    const a = (g && g[code]) || [], have = new Set(a.filter(x => x.k === 'msg').map(x => x.d + '|' + x.t));
+    const a = ((g && g[code]) || []).slice(), have = new Set(a.filter(x => x.k === 'msg').map(x => x.d + '|' + x.t));
     (live || []).filter(x => x.c === code && !have.has(x.d + '|' + x.t)).forEach((x, i) => a.unshift(Object.assign({id: 'L' + i}, x)));
     a.sort((x, y) => (y.d + (y.t || '')) > (x.d + (x.t || '')) ? 1 : -1);
-    LIB.ann = a; done(); });
+    LIB.ann = a; done(); }).catch(() => { if (LIB && LIB.code === code){ LIB.ann = []; done(); } });
   if (SUB.lib === 'yt') loadLibYt(code);
 }
 function libGroups(){
@@ -1440,20 +1570,20 @@ function paintLib(){
   const all = G[t] || [], N = LIBX ? 60 : 5, rows = all.slice(0, N);
   const nm = x => String(x.n || '').replace(new RegExp('^' + code + '[_\\s-]*'), '').replace(/\.(pdf|jpe?g|png|heic|webp)$/i, '');
   const ic = {rep: '📑', raw: '🤖', doc: '📄', pdf: '📕', other: '📎', memo: '📝'};
-  const fileRow = x => `<a class="li" target="_blank" rel="noopener" href="${esc(x.u)}"><span class="ic">${ic[x.k] || '📄'}</span><span class="tx"><b>${esc(nm(x))}</b><span class="sub">${esc(x.d)}${x.s ? '・' + esc(x.s) : ''}${x.k === 'raw' ? '・小助理' : ''}</span></span></a>`;
+  const fileRow = x => `<a class="li" target="_blank" rel="noopener noreferrer" href="${safeHref(x.u)}"><span class="ic">${ic[x.k] || '📄'}</span><span class="tx"><b>${esc(nm(x))}</b><span class="sub">${esc(x.d)}${x.s ? '・' + esc(x.s) : ''}${x.k === 'raw' ? '・小助理' : ''}</span></span></a>`;
   const annRow = x => `<div class="ot" data-c="${esc(x.c)}" data-d="${esc(x.d)}" data-id="${esc(x.id)}" data-k="${esc(x.k)}" data-m="${esc(x.m)}" data-u="${esc(x.u || '')}"><div class="h"><span class="tag" style="margin-left:0">${esc(x.ty)}</span><span class="sub">${esc((MOPSK.find(m => m[0] === x.k) || [])[1] || '')}</span><span class="tm">${esc(x.d.slice(5).replace('-', '/'))}${x.t ? ' ' + esc(x.t) : ''}</span></div><div class="s">${esc(x.s)}</div>${x.r ? `<div class="r">${esc(x.r)}</div>` : ''}</div>`;
   const ytRow = x => { const sv = (x.stk || []).find(s => s.c === code) || {};
     return `<div class="li" style="display:block;cursor:pointer" data-note="${esc(x.id)}"><div class="sub">${x.src === 'pod' ? '🎧' : '📺'} ${esc(x.ch)}・${esc(String(x.pub).slice(5, 10).replace('-', '/'))}${sv.v ? ` <span class="pill ${biasCls(sv.v)}">${esc(sv.v)}</span>` : ''}</div><b style="color:var(--tx)">${esc(x.title)}</b><div style="font-size:13.5px;margin-top:3px">${esc(x.one || '')}</div></div>`; };
   let body;
-  const loadingTxt = t === 'ann' ? !LIB.ann : t === 'yt' ? !LIB.yt : !LIB.files;
+  const loadingTxt = t === 'ann' ? !LIB.ann : t === 'yt' ? !LIB.yt : !LIB.files && !LIB.fileErr;
   if (loadingTxt) body = loading();
   else if (!all.length) body = `<div class="empty">${t === 'ann' ? '近 60 天沒有公告' : t === 'yt' ? '近 45 天解析過的節目沒有提到這檔' : LIB.fileErr ? esc(LIB.fileErr) : LIB.files && !LIB.files.folder ? '雲端還沒有這檔的資料夾（傳檔案給 LINE 小幫手就會自動建立）' : '沒有這類檔案'}</div>`;
-  else if (t === 'img') body = `<div class="imgs">${rows.map(x => `<a target="_blank" rel="noopener" href="${esc(x.u)}"><img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w400" onerror="this.remove()"><span>${esc(x.d.slice(5))}</span></a>`).join('')}</div>`;
+  else if (t === 'img') body = `<div class="imgs">${rows.map(x => `<a target="_blank" rel="noopener noreferrer" href="${safeHref(x.u)}"><img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w400" onerror="this.remove()"><span>${esc(x.d.slice(5))}</span></a>`).join('')}</div>`;
   else if (t === 'ann') body = rows.map(annRow).join('');
   else if (t === 'yt') body = rows.map(ytRow).join('');
   else body = rows.map(fileRow).join('');
   el.className = 'card lib';
-  el.innerHTML = `<h3>📚 資料${LIB.files && LIB.files.folder ? `<a class="more" target="_blank" rel="noopener" href="${esc(LIB.files.folder)}">雲端資料夾 ›</a>` : ''}</h3>
+  el.innerHTML = `<h3>📚 資料${LIB.files && LIB.files.folder ? `<a class="more" target="_blank" rel="noopener noreferrer" href="${safeHref(LIB.files.folder)}">雲端資料夾 ›</a>` : ''}</h3>
     <div class="tabsm" id="libt">${LIBT.map(([k, n]) => `<button data-k="${k}" class="${k === t ? 'on' : ''}">${n}${G[k] && G[k].length ? ' ' + G[k].length : ''}</button>`).join('')}</div>
     ${body}${all.length > 5 ? `<div style="text-align:center;margin-top:8px"><button class="btn g sm" id="libx">${LIBX ? '收起' : '顯示全部 ' + all.length + ' 筆'}</button></div>` : ''}`;
   $$('#libt button', el).forEach(b => b.onclick = () => { SUB.lib = LIB.pick = b.dataset.k; LIBX = false; saveSub(); paintLib(); });
@@ -1469,11 +1599,12 @@ function watchFin(code){
   FIN = {code, d: FINM[code] || null};
   const el = $('#fin'); if (!el) return;
   if (FIN.d) return paintFin();
-  const go1 = () => { if (!FIN || FIN.code !== code || FIN.loading) return; FIN.loading = true; el.innerHTML = '<h3>📊 財報</h3>' + loading('讀取財報…');
+  const go1 = () => { if (!el.isConnected || !FIN || FIN.code !== code || FIN.loading) return; FIN.loading = true; el.innerHTML = '<h3>📊 財報</h3>' + loading('讀取財報…');
     call('fin', {code}).then(d => { FINM[code] = d; if (FIN && FIN.code === code){ FIN.d = d; paintFin(); } })
       .catch(e => { if (FIN && FIN.code === code && $('#fin')) $('#fin').innerHTML = `<h3>📊 財報</h3><div class="err">${esc(e.message)}</div>`; }); };
   if (!('IntersectionObserver' in window)) return go1();
-  const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)){ io.disconnect(); go1(); } }, {rootMargin: '300px'});
+  if (finObserver) finObserver.disconnect();
+  const io = finObserver = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)){ io.disconnect(); go1(); } }, {rootMargin: '300px'});
   io.observe(el);
 }
 const qLabel = d => { const y = d.slice(0, 4), m = +d.slice(5, 7); return y + 'Q' + Math.ceil(m / 3); };
@@ -1536,7 +1667,8 @@ function paintFin(){
   $$('#fsum button', el).forEach(b => b.onclick = () => { F.sum = b.dataset.k; re(); });
   $$('#fmode button', el).forEach(b => b.onclick = () => { F.mode = b.dataset.k; re(); });
   $('#fyrs', el).onchange = e => { F.yrs = +e.target.value; re(); };
-  loadCharts().then(() => finDraw(S)).catch(() => { $('#fch').innerHTML = '<div class="empty">圖表載入失敗</div>'; });
+  const chartBox = $('#fch');
+  loadCharts().then(() => { if (chartBox && chartBox.isConnected) finDraw(S); }).catch(() => { if (chartBox && chartBox.isConnected) $('#fch').innerHTML = '<div class="empty">圖表載入失敗</div>'; });
 }
 function finDraw(S){
   const box = $('#fch'); if (!box || !window.LightweightCharts) return;
@@ -1620,9 +1752,9 @@ function paintRep(code){
   el.innerHTML = `<h3>📑 整合報告${r ? `<span class="sub" style="font-weight:400">最新 ${esc(r.d || '')}</span>` : ''}</h3>
     ${busy ? `<div class="verdict">⏳ 報告製作中（${Math.max(1, Math.round((Date.now() - pend) / 60000))} 分鐘）…通常 5～15 分鐘，好了 LINE 會通知，這裡也會自動出現「開報告」</div>` : ''}
     ${done ? `<div class="verdict">✅ 新報告好了！</div>` : ''}
-    <div class="btns" style="margin-top:8px">${r ? `<a class="btn sm" style="text-decoration:none" target="_blank" href="${esc(r.url)}">開報告</a>` : ''}
-    <button class="btn sm ${r ? 'g' : ''}" id="repGo" ${busy ? 'disabled style="opacity:.5"' : ''}>${busy ? '⏳ 製作中' : r ? '🔄 重新做一份' : '📑 一鍵做報告'}</button></div>`;
-  const b = $('#repGo', el); if (b && !busy) b.onclick = () => doReport(code);
+    <div class="btns" style="margin-top:8px">${r ? `<a class="btn sm" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="${safeHref(r.url)}">開報告</a>` : ''}
+    <button class="btn sm ${r ? 'g' : ''}" id="repGo" ${!paired() || busy ? 'disabled style="opacity:.5"' : ''}>${!paired() ? '配對後可製作報告' : busy ? '⏳ 製作中' : r ? '🔄 重新做一份' : '📑 一鍵做報告'}</button></div>`;
+  const b = $('#repGo', el); if (b && paired() && !busy) b.onclick = () => doReport(code);
   clearInterval(REPT); REPT = null;
   if (busy) REPT = setInterval(() => checkRep(code), 30000);
 }
@@ -1635,7 +1767,7 @@ async function doReport(code){
     const r = await call('report', {code});
     setPend(code, true); toast('✅ 已送出：' + String(r.msg || '').split('\n')[0].slice(0, 60), 3500);
   } catch(e){ toast('❌ ' + e.message, 4500); if (/小幫手|KEY|網址/.test(e.message)) linkGuide(); }
-  paintRep(code);
+  if ((VIEW === 'stock' && SUB.code === code) || (VIEW === 'est' && CUR.arg === code)) paintRep(code);
 }
 function linkGuide(){
   modal('連結 LINE 小幫手（只要做一次）', `<ol style="padding-left:20px;line-height:1.8">
@@ -1708,8 +1840,8 @@ function quoteHtml(q, d){
     <div class="sub" style="margin-left:auto;padding-bottom:6px" id="qt">${q.t ? (q.stale ? '⚠️ 延遲報價 ' + esc(String(q.d || '').slice(4, 6) + '/' + String(q.d || '').slice(6)) + ' ' : LIVE && LIVE.open ? '🔴 即時 ' : '') + esc(q.t) + (q.src && !q.stale && q.src !== '證交所' ? '・' + esc(q.src) : '') : ''}</div></div>
     <div class="grid4"><div><span class="sub">開</span> <span class="${vc(q.o, q.prev)}">${fp(q.o)}</span></div><div><span class="sub">高</span> <span class="${vc(q.h, q.prev)}">${fp(q.h)}</span></div><div><span class="sub">低</span> <span class="${vc(q.l, q.prev)}">${fp(q.l)}</span></div><div><span class="sub">量</span> ${fmt(q.v)}</div></div>
     <div class="btns" style="margin-top:10px"><button class="btn sm g" id="bL">⭐ 加入清單${d && d.inLists && d.inLists.length ? '（' + d.inLists.length + '）' : ''}</button>
-    <button class="btn sm g" id="bT">＋記交易</button><button class="btn sm g" id="bR">📑 一鍵報告</button><button class="btn sm g" data-est="${esc(SUB.code || '')}">🎯 法人上下修</button>
-    <a class="btn sm g" style="text-decoration:none" target="_blank" href="https://tw.tradingview.com/chart/?symbol=${q.ex === 'otc' ? 'TPEX' : 'TWSE'}:${esc(SUB.code || '')}">TradingView</a></div>`;
+    <button class="btn sm g" id="bT">＋記交易</button><button class="btn sm g" id="bR" ${paired() ? '' : 'disabled'}>📑 一鍵報告</button><button class="btn sm g" data-est="${esc(SUB.code || '')}">🎯 法人上下修</button>
+    <a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://tw.tradingview.com/chart/?symbol=${q.ex === 'otc' ? 'TPEX' : 'TWSE'}:${esc(SUB.code || '')}">TradingView</a></div>`;
 }
 function bindQuoteBtns(code, d){
   const q = (LIVE && LIVE.q) || d.q || {};
@@ -1720,6 +1852,7 @@ function bindQuoteBtns(code, d){
 }
 async function pickLists(code, d){
   if (!LISTS) await refreshLists();
+  if (!LISTS) return toast(paired() ? '清單載入失敗，請重試' : '請先配對');
   const names = LISTS.lists.map(l => l.name);
   const inL = new Set(d.inLists || []);
   modal('加入清單', names.map(n => `<label class="ck"><input type="checkbox" data-n="${esc(n)}" ${inL.has(n) ? 'checked' : ''}>${esc(n)}</label>`).join('') +
@@ -1773,7 +1906,7 @@ function drawIntr(){
   const ch = mkChart($('#ck'), {timeScale: {borderVisible: false, timeVisible: true, secondsVisible: false}, localization: {locale: 'zh-TW'}});
   KCH = ch;
   const last = it.p[it.p.length - 1], prev = it.prev || it.p[0];
-  const col = last >= prev ? c.up : c.down;
+  const col = !it.prev || last === prev ? c.sub : last > prev ? c.up : c.down;
   KSER = ch.addAreaSeries({lineColor: col, topColor: col + '40', bottomColor: col + '05', lineWidth: 2, priceLineVisible: false});
   KSER.setData(it.t.map((t, i) => ({time: t + 8 * 3600, value: it.p[i]})));
   if (prev) KSER.createPriceLine({price: prev, color: '#868e96', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '昨收'});
@@ -1883,17 +2016,18 @@ async function vPick(){
   $$('#pkf [data-v]').forEach(b => b.onclick = () => { SUB.pv = +b.dataset.v; saveSub(); vPick(); });
   let R;
   try { R = await gh('rank.json', 1800000); }
-  catch(e){ $('#pkb').innerHTML = `<div class="card"><div class="empty">籌碼資料還在第一次建立（GitHub 正在回補約半年的資料，大約 1 小時）<br>晚點再打開就有了</div></div>`; return; }
+  catch(e){ if (VIEW !== 'pick' || !$('#pkb')) return; $('#pkb').innerHTML = `<div class="card"><div class="empty">籌碼資料還在第一次建立（GitHub 正在回補約半年的資料，大約 1 小時）<br>晚點再打開就有了</div></div>`; return; }
   if (VIEW !== 'pick') return;
   const ci = {}; R.cols.forEach((c, i) => ci[c] = i);
   const rows = R.rows.map(a => { const o = {}; R.cols.forEach((c, i) => o[c] = a[i]); return o; });
+  rows.forEach(r => { if (r.name) rankNames.set(String(r.code), r.name); });
   const P = PRESETS.find(p => p[0] === cur) || PRESETS[0];
   const my = {}; ((HOMEF && HOMEF.pf && HOMEF.pf.hold) || []).forEach(x => my[x.code] = 'h'); (LISTS ? LISTS.lists : []).forEach(l => l.codes.forEach(c => my[c] = my[c] || 'w'));
   const list = rows.filter(r => (mkt === 'all' || r.mkt === mkt) && (r.vol || 0) >= minV && P[2](r)).sort(P[3]);
   $('#pkb').innerHTML = `<div class="card pk"><div class="sub" style="margin-bottom:4px">${esc(R.d)} 收盤・符合 ${list.length} 檔${list.length > 80 ? '（顯示前 80）' : ''}・單位：張</div>
     <div class="ht hd"><div>股票</div><div class="c">收盤／漲跌</div>${P[4].map(c => `<div class="c">${c[1]}</div>`).join('')}</div>
     ${list.slice(0, 80).map(r => `<div class="ht rw" data-code="${esc(r.code)}"><div><div class="nm2">${esc(r.name)}${my[r.code] === 'h' ? ' <span class="tag h">持股</span>' : my[r.code] === 'w' ? ' <span class="tag w">自選</span>' : ''}</div><div class="cd">${esc(r.code)}${r.mkt === 'TPEX' ? '・櫃' : ''}</div></div>
-      <div class="c"><b>${fp(r.close)}</b><br>${pctC(r.chgPct, true)}</div>${P[4].map(c => `<div class="c">${pickCell(c[0], r)}</div>`).join('')}</div>`).join('') || '<div class="empty">今天沒有符合的股票</div>'}</div>
+      <div class="c"><b class="${cls(r.chgPct)}">${fp(r.close)}</b><br>${pctC(r.chgPct, true)}</div>${P[4].map(c => `<div class="c">${pickCell(c[0], r)}</div>`).join('')}</div>`).join('') || '<div class="empty">今天沒有符合的股票</div>'}</div>
     <div class="sub" style="padding:0 4px 12px">💡 資料來源：證交所、櫃買中心，每天收盤後（約 16:45、21:45）自動更新。外資＝外資及陸資（不含外資自營商）。</div>`;
   bindCodes($('#pkb'));
 }
@@ -1930,7 +2064,7 @@ async function vInfo(){
       bindCodes(B);
     } else if (s === 'ind'){
       let off = 0, q = '';
-      B.innerHTML = `<div class="search"><input id="iq" type="search" enterkeyhint="search" autocorrect="off" autocapitalize="off" placeholder="🔍 搜尋標題／摘要，例如 CoWoS、液冷"></div><div class="card" id="il"></div><div style="text-align:center"><button class="btn g" id="im">載入更多</button></div>`;
+      B.innerHTML = `<div class="search"><input id="iq" type="search" aria-label="搜尋標題或摘要" enterkeyhint="search" autocorrect="off" autocapitalize="off" placeholder="🔍 搜尋標題／摘要，例如 CoWoS、液冷"></div><div class="card" id="il"></div><div style="text-align:center"><button class="btn g" id="im">載入更多</button></div>`;
       const load = async (reset) => {
         if (reset){ off = 0; $('#il').innerHTML = loading(); }
         const d = await call('indList', {offset: off, limit: 40, q});
@@ -1952,7 +2086,10 @@ async function vInfo(){
 // ====================== v2.8 公開資訊觀測站（證交所／櫃買官方 OpenAPI，GitHub 每天抓好放 info-data 分支）======================
 const RAW = 'https://raw.githubusercontent.com/k6107055/stock-screener/';
 const GXM = {};
-async function ghx(branch, path, maxAge){
+function ghx(branch, path, maxAge){
+  return shareRead('gx_' + branch + '/' + path, () => readPublic(branch, path, maxAge));
+}
+async function readPublic(branch, path, maxAge){
   const k = 'gx_' + branch + '/' + path, hit = GXM[k] || ls.get(k, null);
   if (hit && Date.now() - hit.t < (maxAge || 600000)) return hit.d;
   try {
@@ -2011,8 +2148,8 @@ async function mopsView(B){
       <div class="tabsm" style="margin:0" id="msc">${[['hold', '持股'], ['watch', '觀察名單'], ['all', '全部公司']].map(([k, t]) => `<button data-s="${k}" class="${F.sc === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <select id="mmk"><option value="">上市＋上櫃</option><option ${F.mk === '上市' ? 'selected' : ''}>上市</option><option ${F.mk === '上櫃' ? 'selected' : ''}>上櫃</option></select>
       <select id="mty"><option value="">全部類型</option>${types.map(t => `<option ${F.ty === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <input type="date" id="mfrom" value="${esc(F.from)}" min="${esc(days[days.length - 1])}" max="${esc(td)}"><span class="sub">～</span><input type="date" id="mto" value="${esc(F.to)}" min="${esc(days[days.length - 1])}" max="${esc(td)}">
-      <input type="search" id="mq" placeholder="🔍 股號／公司／主旨" value="${esc(F.q)}" autocorrect="off" autocapitalize="off"></div>
+      <div class="datePair"><input type="date" id="mfrom" value="${esc(F.from)}" min="${esc(days[days.length - 1])}" max="${esc(td)}"><span class="sub">～</span><input type="date" id="mto" value="${esc(F.to)}" min="${esc(days[days.length - 1])}" max="${esc(td)}"></div>
+      <input type="search" aria-label="搜尋股號、公司或主旨" id="mq" placeholder="🔍 股號／公司／主旨" value="${esc(F.q)}" autocorrect="off" autocapitalize="off"></div>
     <div class="card one ob"><div class="ot hd"><span>時間</span><span>公司</span><span>類型</span><span>主旨</span><span>備註</span></div>
       ${rows.slice(0, N).map(row).join('') || `<div class="empty">這個條件下沒有資料${F.sc !== 'all' ? '（可以切到「全部公司」看看）' : ''}</div>`}${holdNote}
       ${rows.length > N ? `<div style="text-align:center;margin-top:8px"><button class="btn g sm" id="mmore">再顯示 ${Math.min(60, rows.length - N)} 筆（共 ${rows.length}）</button></div>` : ''}</div>
@@ -2069,13 +2206,13 @@ async function mediaView(B){
       ${x.brief ? `<div class="sub" style="margin-top:4px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(x.brief)}</div>` : ''}
       ${cy || ind ? `<div class="chips">${cy || ind}</div>` : ''}
       ${mine.length ? `<div class="stk">${mine.map(s => `<span data-code="${esc(s.c)}">${hold.has(s.c) ? '💼' : '⭐'} ${esc(s.c + ' ' + s.n)}・<b class="${biasCls(s.v)}">${esc(s.v)}</b></span>`).join('')}</div>` : ''}
-      ${x.st === 'new' ? `<div class="btns" style="margin-top:8px"><button class="btn sm" data-req="${esc(x.id)}">📝 解析這集</button><a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(x.url)}">${x.src === 'pod' ? '🎧 原集' : '▶ 原片'}</a></div>` : ''}
+      ${x.st === 'new' ? `<div class="btns" style="margin-top:8px"><button class="btn sm" data-req="${esc(x.id)}">📝 解析這集</button><a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="${safeHref(x.url)}">${x.src === 'pod' ? '🎧 原集' : '▶ 原片'}</a></div>` : ''}
       ${x.st === 'err' ? `<div class="sub" style="margin-top:6px">${esc(x.err || '')} <button class="btn sm g" data-req="${esc(x.id)}">再試一次</button></div>` : ''}</div>`;
   };
   const upd = idx.updated ? md2(idx.updated) + ' ' + String(idx.updated).slice(11, 16) : '';
   B.innerHTML = `<div class="tabsm" id="mdf">${[['imp', '⭐ 重要'], ['done', '全部解析'], ['todo', '待解析']].map(([k, t]) => `<button data-f="${k}" class="${F.f === k ? 'on' : ''}">${t} ${L[k].length}</button>`).join('')}</div>
     <div class="ofl"><select id="mdch"><option value="">全部節目</option>${chans.map(c => `<option ${F.ch === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <input type="search" id="mdq" placeholder="🔍 標題／股票／產業" value="${esc(F.q)}" autocorrect="off" autocapitalize="off"></div>
+      <input type="search" aria-label="搜尋標題、股票或產業" id="mdq" placeholder="🔍 標題／股票／產業" value="${esc(F.q)}" autocorrect="off" autocapitalize="off"></div>
     ${F.f === 'imp' ? '<div class="sub" style="padding:0 4px 8px">⭐ 重要＝循環階段有變、不同節目觀點打架、或提到你的持股／自選</div>' : ''}
     <div class="yvl">${rows.slice(0, N).map(card).join('') || `<div class="empty">${F.f === 'imp' ? '最近沒有循環變化，也沒提到你的股票 👍' : '沒有符合的節目'}</div>`}</div>
     ${rows.length > N ? `<div style="text-align:center;margin:4px 0 12px"><button class="btn g sm" id="mdmore">再顯示 20 則（共 ${rows.length}）</button></div>` : ''}
@@ -2102,20 +2239,20 @@ async function vNote(id, T){
   if (!LISTS) { try { await refreshLists(); } catch(e){} }
   let n = NOTEM[id];
   try { if (!n) n = NOTEM[id] = await ghx('media-data', 'n/' + id + '.json', 3600000); }
-  catch(e){ M.innerHTML = `<div class="err">這集的筆記讀不到（可能還在解析，或超過 120 天已刪除）</div>`; return; }
+  catch(e){ if (T ? !T.isConnected : (VIEW !== 'note' || CUR.arg !== id)) return; M.innerHTML = `<div class="err">這集的筆記讀不到（可能還在解析，或超過 120 天已刪除）</div>`; return; }
   if (T ? !T.isConnected : (VIEW !== 'note' || CUR.arg !== id)) return;
   const a = n.a || {}, {hold, watch} = myCodeSets();
   if (!T) $('#ttl').textContent = n.ch;
   const isYt = n.src === 'yt';
-  const tlink = t => { const s = typeof t === 'number' ? t : tsSec(t); if (s == null) return esc(t || ''); return `<a class="ts" data-t="${s}" href="${isYt ? esc(n.url) + '&t=' + s + 's' : '#'}" ${isYt ? 'target="_blank" rel="noopener"' : ''}>${ts2(s)}</a>`; };
+  const tlink = t => { const s = typeof t === 'number' ? t : tsSec(t); if (s == null) return esc(t || ''); return `<a class="ts" data-t="${s}" href="${isYt ? safeHref(n.url) + '&t=' + s + 's' : '#'}" ${isYt ? 'target="_blank" rel="noopener noreferrer"' : ''}>${ts2(s)}</a>`; };
   const fact = f => f ? `<span class="tag ${f === '事實' ? 'h' : ''}">${esc(f)}</span>` : '';
   const sec = (t, h, open) => h ? `<details class="card nt" ${open === false ? '' : 'open'}><summary><h3>${t}</h3></summary>${h}</details>` : '';
   const est = c => { const i = LISTS && LISTS.info && LISTS.info[c]; return i && i.e ? `<div class="sub">法人 ${esc(i.e.y)} EPS ${fp(i.e.eps)} ${pct(i.e.pct)}（${ymd8(i.e.d)}）</div>` : ''; };
   let h = `<div class="card"><div class="sub">${n.src === 'pod' ? '🎧' : '📺'} ${esc(n.ch)}・${esc(String(n.pub).slice(0, 10))}${n.dur ? '・' + Math.round(n.dur / 60) + ' 分鐘' : ''}</div>
     <h2 style="margin:6px 0 8px;font-size:19px;line-height:1.4">${esc(n.title)}</h2>
     ${a.one ? `<div class="verdict">💬 ${esc(a.one)} ${a.bias ? `<span class="pill ${biasCls(a.bias)}">${esc(a.bias)}</span>` : ''}</div>` : ''}
-    ${n.audio ? `<audio id="nau" controls preload="none" src="${esc(n.audio)}" style="width:100%;margin-top:10px"></audio>` : ''}
-    <div class="btns" style="margin-top:10px"><a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(n.url)}">${isYt ? '▶ 看原片' : '🎧 原集頁面'}</a>${(a.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>`;
+    ${webUrl(n.audio) ? `<audio id="nau" controls preload="none" src="${safeHref(n.audio)}" style="width:100%;margin-top:10px"></audio>` : ''}
+    <div class="btns" style="margin-top:10px"><a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="${safeHref(n.url)}">${isYt ? '▶ 看原片' : '🎧 原集頁面'}</a>${(a.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>`;
   // 循環變化（最重要，放最上面）
   const cv = (n.chg || []).map(c => `<div class="row"><div class="l"><div class="nm">${esc(c.ind)}</div><div class="sub">上次：${esc(c.pch)} ${esc(md2(c.pd))}</div></div><div class="r">${esc(STG[c.from])} → <b class="${c.later ? 'down' : 'up'}">${esc(STG[c.to])}</b><div class="sub">${c.later ? '⚠️ 往循環後段' : '↩️ 往前段'}</div></div></div>`)
     .concat((n.conflict || []).map(c => `<div class="row"><div class="l"><div class="nm">⚔️ ${esc(c.ind)}</div><div class="sub">觀點打架</div></div><div class="r">這集「${esc(STG[c.me])}」<div class="sub">${esc(c.och)} ${esc(md2(c.od))}「${esc(STG[c.other])}」</div></div></div>`)).join('');
@@ -2138,21 +2275,21 @@ async function vNote(id, T){
   if ((a.todo || []).length) h += sec('📅 待追蹤', a.todo.map(t => `<div class="row"><div class="l"><div class="nm" style="white-space:normal">${esc(t.what)}</div></div><div class="r sub">${esc(t.when || '')}</div></div>`).join(''));
   if ((a.ch || []).length) h += sec('🧭 章節', a.ch.map(c => `<div class="chp${c.key ? ' key' : ''}">${tlink(c.t)} <b>${c.key ? '⭐ ' : ''}${esc(c.title)}</b><div class="sub">${esc(c.sum || '')}</div></div>`).join(''));
   if ((n.tr || []).length) h += `<details class="card nt" id="trc"><summary><h3>📝 逐字稿 <span class="sub" style="font-weight:400">${n.tr.length} 段</span></h3></summary>
-    <input type="search" id="trq" placeholder="🔍 在逐字稿裡找…" style="margin:4px 0 8px" autocorrect="off" autocapitalize="off"><div id="trl"></div></details>`;
+    <input type="search" aria-label="搜尋逐字稿" id="trq" placeholder="🔍 在逐字稿裡找…" style="margin:4px 0 8px" autocorrect="off" autocapitalize="off"><div id="trl"></div></details>`;
   h += `<div class="sub" style="padding:0 4px 14px">解析模型：${esc((n.m || []).join(' → '))}・${esc(String(n.at || '').replace('T', ' '))}。AI 判讀僅供參考，重要數字請點時間回去聽原文確認。</div>`;
-  M.innerHTML = h;
+  M.innerHTML = '<div class="noteContent" style="display:contents">' + h + '</div>';
   bindCodes(M);
   $$('[data-ind]', M).forEach(b => b.onclick = () => go('cyc', b.dataset.ind));
   const au = $('#nau');
   if (NOTE_T){ const t0 = NOTE_T; NOTE_T = 0;
     if (isYt) { toast('▶ 從 ' + ts2(t0) + ' 開始看：點上方「看原片」或時間連結', 4000); }
     else if (au){ au.preload = 'metadata'; au.addEventListener('loadedmetadata', () => { au.currentTime = t0; }, {once: true}); au.load(); au.scrollIntoView({block: 'center'}); toast('🎧 已跳到 ' + ts2(t0) + '，按播放就從這裡開始', 4000); } }
-  M.addEventListener('click', e => { const a2 = e.target.closest('a.ts'); if (!a2 || isYt) return; e.preventDefault(); if (au){ au.currentTime = +a2.dataset.t; au.play().catch(() => {}); au.scrollIntoView({behavior: 'smooth', block: 'center'}); } else toast('這集沒有可以直接播放的音檔，請到原集頁面'); });
+  $('.noteContent', M).addEventListener('click', e => { const a2 = e.target.closest('a.ts'); if (!a2 || isYt) return; e.preventDefault(); if (au){ au.currentTime = +a2.dataset.t; au.play().catch(() => {}); au.scrollIntoView({behavior: 'smooth', block: 'center'}); } else toast('這集沒有可以直接播放的音檔，請到原集頁面'); });
   const trl = $('#trl');
   if (trl){
     const paint = q => { const qq = (q || '').trim(); const rs = qq ? n.tr.filter(r => r[1].indexOf(qq) >= 0) : n.tr;
       trl.innerHTML = rs.slice(0, qq ? 200 : 2000).map(r => `<p class="trp">${tlink(r[0])} ${qq ? esc(r[1]).split(esc(qq)).join(`<mark>${esc(qq)}</mark>`) : esc(r[1])}</p>`).join('') || '<div class="empty">找不到</div>'; };
-    $('#trc').addEventListener('toggle', () => { if ($('#trc').open && !trl.innerHTML) paint(''); });
+    $('#trc').addEventListener('toggle', () => { if (trl.isConnected && $('#trc', M).open && !trl.innerHTML) paint(''); });
     let tm; $('#trq').oninput = e => { clearTimeout(tm); tm = setTimeout(() => paint(e.target.value), 300); };
   }
 }
@@ -2161,7 +2298,7 @@ async function vNote(id, T){
 async function vCyc(ind){
   const M = $('#main');
   M.innerHTML = loading('讀取循環帳本…');
-  let rows; try { rows = await ghx('media-data', 'cycle.json', 600000); } catch(e){ M.innerHTML = `<div class="err">循環帳本讀不到：${esc(e.message)}</div>`; return; }
+  let rows; try { rows = await ghx('media-data', 'cycle.json', 600000); } catch(e){ if (VIEW !== 'cyc' || CUR.arg !== ind) return; M.innerHTML = `<div class="err">循環帳本讀不到：${esc(e.message)}</div>`; return; }
   if (VIEW !== 'cyc') return;
   $('#ttl').textContent = ind || '產業循環';
   if (ind){
@@ -2192,12 +2329,17 @@ async function vCyc(ind){
 function loadLibYt(code){
   if (!LIB || LIB.ytLoading) return; LIB.ytLoading = true;
   mediaIdx(600000).then(idx => { if (!LIB || LIB.code !== code) return;
-    LIB.yt = (idx.items || []).filter(x => x.st === 'done' && (x.stk || []).some(s => s.c === code)); paintLib(); }).catch(() => { if (LIB) { LIB.yt = []; paintLib(); } });
+    LIB.yt = (idx.items || []).filter(x => x.st === 'done' && (x.stk || []).some(s => s.c === code)); paintLib(); }).catch(() => { if (LIB && LIB.code === code) { LIB.yt = []; paintLib(); } });
 }
 
 // ---- 觀測站：點一則 → 有原文網址就直接開觀測站原文（v2.15）；沒有網址的才在 Atlas 裡展開 ----
 async function mopsTap(o){
-  if (o.dataset.u){ window.open(o.dataset.u, '_blank', 'noopener'); return; }
+  if (o.dataset.u){
+    const href = webUrl(o.dataset.u);
+    if (href) window.open(href, '_blank', 'noopener,noreferrer');
+    else toast('無效的外部連結');
+    return;
+  }
   const ex = $('.body', o); if (ex){ ex.remove(); return; }
   const box = document.createElement('div'); box.className = 'body'; box.textContent = '讀取中…'; o.appendChild(box);
   const s0 = ($('.s', o) || {}).textContent || '';
@@ -2206,8 +2348,8 @@ async function mopsTap(o){
   if (!/^L/.test(o.dataset.id || '')){
     try { const b = await ghx('info-data', 'b/' + o.dataset.d + '/' + o.dataset.c.slice(0, 2) + '.json', 86400000); if (b[o.dataset.id]){ box.textContent = b[o.dataset.id]; return; } } catch(e){}
   }
-  if (u){ try { box.textContent = await call('mopsBody', {u}); box.insertAdjacentHTML('beforeend', `<div style="margin-top:8px"><a href="${esc(u)}" target="_blank" rel="noopener">觀測站原文 ›</a></div>`); return; }
-    catch(e){ box.innerHTML = `${esc(s0)}<div style="margin-top:8px"><a href="${esc(u)}" target="_blank" rel="noopener">打開觀測站原文 ›</a></div>`; return; } }
+  if (u){ try { box.textContent = await call('mopsBody', {u}); box.insertAdjacentHTML('beforeend', `<div style="margin-top:8px"><a href="${safeHref(u)}" target="_blank" rel="noopener noreferrer">觀測站原文 ›</a></div>`); return; }
+    catch(e){ box.innerHTML = `${esc(s0)}<div style="margin-top:8px"><a href="${safeHref(u)}" target="_blank" rel="noopener noreferrer">打開觀測站原文 ›</a></div>`; return; } }
   box.innerHTML = `${esc(s0)}<div class="sub" style="margin-top:6px">（官方全文還沒整理好，20 分鐘內會補上）</div>`;
 }
 
@@ -2308,7 +2450,10 @@ const QX_DEF = 'https://atlas-quote.k6107055.workers.dev';   // v2.18 報價加�
 const QX = () => { const v = ls.get('qx', null); return (v === null || v === '' ? QX_DEF : v === 'off' ? '' : v).replace(/\/+$/, ''); };   // 要關掉就在 ⚙️ 填 off
 // v2.36：適度放寬逾時（2.8 秒／即時 3.5 秒／K 線 5.5 秒），避免小抖動被踢去慢速 Apps Script；連續失敗 3 次才暫停 15 秒
 let QXFAIL = 0;
-async function qxGet(path, tag, ms){
+function qxGet(path, tag, ms){
+  return shareRead(QX() + path, () => readQuote(path, tag, ms));
+}
+async function readQuote(path, tag, ms){
   const u = QX(); if (!u || QXBAD > Date.now()) return null;
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms || 2800), t0 = Date.now();
   try {
@@ -2331,7 +2476,7 @@ function qxIdx(jidx){
   const old = IDXQ || ls.get('idx', null) || {}, idx = Object.assign({}, jidx);
   if (!idx.fut){
     if (old.fut) idx.fut = old.fut;
-    if ((futOpen() || !old.fut) && Date.now() - FUTBG > 15000){ FUTBG = Date.now();
+    if (paired() && (futOpen() || !old.fut) && Date.now() - FUTBG > 15000){ FUTBG = Date.now();
       rawCall('rt', {codes: []}).then(r => { if (r && r.idx && r.idx.fut){ IDXQ = Object.assign({}, IDXQ || {}, {fut: r.idx.fut}); ls.set('idx', IDXQ); paintIdx(); if (typeof paintIxQ === 'function') paintIxQ(); } }).catch(() => {}); }
   }
   return idx;
@@ -2365,7 +2510,7 @@ async function mediaSettings(box){
   box.innerHTML = `<div class="sub" style="line-height:1.7">${ok(s.tg, 'Telegram 金鑰' + (s.bot ? '（@' + esc(s.bot) + '）' : ''))}<br>${ok(s.chat, s.chat ? '已綁定你的 Telegram' : '還沒綁定：到 Telegram 找 @' + esc(s.bot || '你的機器人') + ' 按「開始」')}<br>${ok(s.gh, 'GitHub 金鑰（叫 GitHub 解析用）')}</div>
     <label>Telegram 金鑰（@BotFather 給的那串）${s.tg ? ' ✅已填' : ''}</label><input id="mtg" type="password" placeholder="${s.tg ? '已填，要換才輸入' : '123456789:ABC…'}" autocomplete="off">
     <label>論點追蹤機器人金鑰（第二個 Telegram 機器人，選填）${s.tg2 ? ' ✅已填' + (s.bot2 ? '（@' + esc(s.bot2) + (s.chat2 ? '，已綁定' : '，到 Telegram 找它按「開始」') + '）' : '') : ''}</label><input id="mtg2" type="password" placeholder="${s.tg2 ? '已填，要換才輸入' : '123456789:ABC…'}" autocomplete="off">
-    <label>法人預估／產業研究包機器人金鑰（第三個 Telegram 機器人，選填）${s.tg3 ? ' ✅已填' + (s.bot3 ? '（@' + esc(s.bot3) + (s.chat3 ? '，已綁定 ' + s.chat3 + ' 人' : '，到 Telegram 找它按「開始」') + '）' : '') : ''}</label><input id="mtg3" type="password" placeholder="${s.tg3 ? '已填，要換才輸入' : '123456789:ABC…'}" autocomplete="off">
+    <label>法人預估／產業研究包機器人金鑰（第三個 Telegram 機器人，選填）${s.tg3 ? ' ✅已填' + (s.bot3 ? '（@' + esc(s.bot3) + (s.chat3 ? '，已綁定 ' + esc(s.chat3) + ' 人' : '，到 Telegram 找它按「開始」') + '）' : '') : ''}</label><input id="mtg3" type="password" placeholder="${s.tg3 ? '已填，要換才輸入' : '123456789:ABC…'}" autocomplete="off">
     <label>GitHub 金鑰（細粒度，只開 stock-screener 的 Actions 讀寫）${s.gh ? ' ✅已填' : ''}</label><input id="mgh" type="password" placeholder="${s.gh ? '已填，要換才輸入' : 'github_pat_…'}" autocomplete="off">
     ${(s.mute || []).length ? `<div class="sub" style="margin-top:8px">🔕 少推的節目：${s.mute.map(m => `<button class="btn sm g" data-um="${esc(m)}">${esc(m)} ✕</button>`).join(' ')}</div>` : ''}
     <label>報價加速網址（選填，Cloudflare 中繼站）</label><input id="mqx" value="${esc(QX())}" placeholder="空白＝用預設加速；填 off＝關掉" autocorrect="off" autocapitalize="off">
@@ -2387,7 +2532,7 @@ async function mediaSettings(box){
 // ====================== 深層連結：Telegram 卡片的「📖 完整筆記」→ Atlas 直接打開那一集 ======================
 // ====================== v2.19 論點（決策卡）＋電腦版「資訊」hub：左清單＋右預覽 ======================
 const WIDE = () => window.matchMedia('(min-width:1000px)').matches;
-const HUBT = [['all', '全部'], ['th', '論點'], ['rp', '整合報告'], ['md', '影音筆記'], ['in', '產業研究'], ['es', '法人預估'], ['mo', '觀測站']];
+const HUBT = [['all', '綜合'], ['th', '論點'], ['rp', '整合報告'], ['md', '影音筆記'], ['in', '產業研究'], ['es', '法人預估'], ['mo', '觀測站']];
 const HUBN = {th: '決策卡', rp: '整合報告', md: '影音筆記', in: '產業研究', es: '法人預估', mo: '觀測站'};
 const TH_IC = {good: '✅', weak: '⚠️', bad: '❌', info: '📌', wait: '⏳'};
 let HUB = null, HSEL = null, HSTK = null, HOPEN = null, HN = 300;
@@ -2421,7 +2566,7 @@ async function igView(B){
   const lab = {g0: d.yr + ' 預估 EPS', g1: (d.yr + 1) + ' 預估 EPS', gc: '本業 EPS（近四季）'}[bs];
   B.innerHTML = `<div class="tabsm" id="igb">${[['g0', '今年預估'], ['g1', '明年預估'], ['gc', '本業EPS']].map(([k, t]) => `<button data-b="${k}" class="${k === bs ? 'on' : ''}">${t}</button>`).join('')}<button id="igh" class="${onlyH ? 'on' : ''}">只看持股</button></div>
     <div class="card"><h3>隱含成長率排行 <span class="sub" style="font-weight:400">${esc(lab)}・由低到高</span></h3>
-    <div class="sub" style="margin-bottom:6px">用目前股價反推：未來 5 年 EPS 每年要成長多少，股價才合理（折現率 ${Math.round(d.p.r * 100)}%、第 5 年 ${d.p.tm} 倍本益比）。越低越可能被低估。</div>
+    <div class="sub" style="margin-bottom:6px">用目前股價反推：未來 5 年 EPS 每年要成長多少，股價才合理（折現率 ${Math.round(d.p.r * 100)}%、第 5 年 ${esc(d.p.tm)} 倍本益比）。越低越可能被低估。</div>
     ${rows.map((r, i) => `<div class="row" data-code="${esc(r.code)}"><div class="l"><div class="nm">${i + 1}　${cn(r.code, r.name)}${held.has(r.code) ? ' <span class="tag h">持股</span>' : ''}</div>
       <div class="sub">股價 ${fp(r.price)}・EPS ${fp(r[epsK])}${bs !== 'gc' && r.gc != null ? '・本業 ' + r.gc.toFixed(1) + '%' : ''}${bs === 'gc' && r.g0 != null ? '・預估 ' + r.g0.toFixed(1) + '%' : ''}</div></div>
       <div class="r m" style="color:${col(r[bs])};font-size:17px"><b>${r[bs] <= -90 ? '≤ -90' : r[bs].toFixed(1)}%</b></div></div>`).join('') || '<div class="empty">沒有資料</div>'}</div>
@@ -2441,7 +2586,7 @@ function thCardHtml(T, bare){
     ${T.ig && (T.ig.g0 != null || T.ig.gc != null) ? `<div class="it">📐 <b>隱含成長率</b>：${T.ig.g0 != null ? '今年預估 ' + T.ig.g0.toFixed(1) + '%' : ''}${T.ig.g1 != null ? '｜明年預估 ' + T.ig.g1.toFixed(1) + '%' : ''}${T.ig.gc != null ? '｜本業EPS ' + T.ig.gc.toFixed(1) + '%' : ''}<span class="sub">用目前股價反推，未來 5 年 EPS 每年要成長這麼多才合理；越低越便宜</span></div>` : ''}
     ${(T.items || []).map(it => `<div class="it">${TH_IC[it.r] || '⏳'} <b>${esc(it.what)}</b>：${it.v ? esc(it.v) + (it.thr ? '（' + esc(it.thr) + '）' : '') : '還沒資料' + (it.when ? '，下次 ' + esc(it.when) : '')}${it.src ? `<span class="sub">${esc(it.src)}，${esc(it.at)} 更新</span>` : ''}</div>`).join('')}
     ${sc}${T.next ? `<div class="it">📅 下一個驗證點：${esc(T.next)}</div>` : ''}
-    <div class="btns" style="margin-top:8px">${T.reportId ? `<a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener" href="https://docs.google.com/document/d/${esc(T.reportId)}/edit">📄 整合報告</a>` : ''}${T.mkt !== 'ind' && T.mkt !== 'us' ? `<button class="btn sm g" data-code="${esc(T.code)}">📱 個股頁</button>` : ''}</div>`;
+    <div class="btns" style="margin-top:8px">${T.reportId ? `<a class="btn sm g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/document/d/${esc(T.reportId)}/edit">📄 整合報告</a>` : ''}${T.mkt !== 'ind' && T.mkt !== 'us' ? `<button class="btn sm g" data-code="${esc(T.code)}">📱 個股頁</button>` : ''}</div>`;
   return bare ? `<div class="thc">${h}</div>` : `<div class="card thc">${h}</div>`;
 }
 // 手機：資訊 → 論點（要動作的排最前面；點一檔展開決策卡）
@@ -2518,7 +2663,7 @@ function hubList(){
     + (R.rows.slice(0, HN).map(it => hubRowHtml(it, R)).join('') || `<div class="empty">這個條件下沒有資料${F.sc !== 'all' ? '（可以切到「全部」看看）' : ''}</div>`)
     + (R.rows.length > HN ? `<div style="text-align:center;padding:10px"><button class="btn g sm" id="hmore">再顯示 300 筆（共 ${R.rows.length}）</button></div>` : '');
   const un = R.rows.filter(R.isUn).length;
-  $('#hcnt').textContent = `共 ${R.rows.length} 筆・未讀 ${un}・更新 ${new Date(HUB.at).toTimeString().slice(0, 5)}`;
+  $('#hcnt').textContent = `共 ${R.rows.length} 筆・未讀 ${un}・更新 ${new Date(HUB.at).toTimeString().slice(0, 5)}` + (F.ty === 'all' && !(F.q || '').trim() ? '・綜合只列與我有關的公告與法人預估' : '');
   const mm = $('#hmore'); if (mm) mm.onclick = () => { HN += 300; hubList(); };
   L.onclick = e => { const r = e.target.closest('.hrow[data-id]'); if (!r) return; const c = e.target.closest('.co[data-co]'); if (c) return hubStock(c.dataset.co); hubSel(r.dataset.id); };
 }
@@ -2531,7 +2676,7 @@ function hubHead(title, btns){
 }
 function hubClose(){ HSEL = null; HSTK = null; const h = $('.hub'); if (h) h.classList.add('nosel'); $$('#hl .hrow.sel').forEach(r => r.classList.remove('sel')); }
 const docFrame = url => { const m = String(url || '').match(/docs\.google\.com\/document\/d\/([\w-]+)/); return m ? `<iframe loading="lazy" src="https://docs.google.com/document/d/${m[1]}/preview"></iframe>` : ''; };
-const openBtn = (url, t) => url ? `<a class="btn sm g" target="_blank" rel="noopener" href="${esc(url)}">${t}</a>` : '';
+const openBtn = (url, t) => url ? `<a class="btn sm g" target="_blank" rel="noopener noreferrer" href="${safeHref(url)}">${t}</a>` : '';
 async function hubSel(id){
   const it = HUB && HUB.by[id]; if (!it) return;
   HSEL = id; HSTK = null; hubMark(id);
@@ -2540,7 +2685,7 @@ async function hubSel(id){
   const ttl = (it.code ? it.code + ' ' + (it.name || sname(it.code)) + '｜' : '') + (it.t === 'th' ? '決策卡' : it.title);
   if (it.t === 'th'){ const B = hubHead(ttl, stk); B.innerHTML = thCardHtml(it.T); bindCodes(B); }
   else if (it.t === 'rp'){ const B = hubHead(ttl, openBtn(it.url, '在 Google 文件開啟') + stk); B.innerHTML = (it.one ? `<div class="card">💡 ${esc(it.one)}</div>` : '') + (docFrame(it.url) || '<div class="empty">這份報告沒有可預覽的連結</div>'); }
-  else if (it.t === 'md'){ const B = hubHead(it.name + '｜' + it.title, openBtn(it.url, it.x.src === 'pod' ? '🎧 原集頁面' : '▶ 看原片')); await vNote(it.x.id, B); }
+  else if (it.t === 'md'){ const B = hubHead(it.name + '｜' + it.title); await vNote(it.x.id, B); }
   else if (it.t === 'in'){ const B = hubHead(it.title, openBtn(it.url, '開啟原文')); B.innerHTML = `<div class="card"><div class="sub">${esc(it.d)}・${esc(it.name || '')}</div><div style="margin-top:6px;line-height:1.7">${esc(it.one)}</div></div>` + docFrame(it.url); }
   else if (it.t === 'es'){ const B = hubHead(ttl, `<button class="btn sm g" data-go="est" data-arg="${esc(it.code)}">完整上下修紀錄</button>` + stk); B.innerHTML = estCard(it.o, 5); bindEst(B); }
   else if (it.t === 'mo'){ const B = hubHead(ttl, openBtn(it.url, '觀測站原文') + stk);
@@ -2548,7 +2693,7 @@ async function hubSel(id){
     const x = it.x; let txt = '';
     if (x.k !== 'msg' && x.k !== 'ann') txt = (x.s || '') + '\n' + (x.r || '');
     else { if (!/^L/.test(x.id || '')){ try { const b = await ghx('info-data', 'b/' + x.d + '/' + x.c.slice(0, 2) + '.json', 86400000); if (b[x.id]) txt = b[x.id]; } catch(e){} }
-      if (!txt && x.u){ try { txt = await call('mopsBody', {u: x.u}); } catch(e){} } }
+      if (!txt && webUrl(x.u)){ try { txt = await call('mopsBody', {u: x.u}); } catch(e){} } }
     const el = $('#hmb'); if (el && HSEL === id) el.textContent = txt || '（全文還沒整理好，請點上方「觀測站原文」）'; }
 }
 // 個股總覽：決策卡在上，下面是這一檔所有文章的時間軸（報告、影音、法人、公告）
@@ -2571,7 +2716,7 @@ async function hubView(force){
   const F = SUB.hub;
   M.innerHTML = `<div class="hbar"><div class="tabsm" id="hsc">${[['hold', '持股'], ['mine', '持股＋自選＋訂閱'], ['all', '全部']].map(([k, t]) => `<button data-s="${k}">${t}</button>`).join('')}</div>
       <div class="tabsm" id="hty">${HUBT.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('')}</div>
-      <input type="search" id="hq" placeholder="🔍 股號、名稱、標題（全部類型一起找）" value="${esc(F.q)}" autocorrect="off" autocapitalize="off">
+      <input type="search" aria-label="搜尋所有類型的股號、名稱或標題" id="hq" placeholder="🔍 股號、名稱、標題" value="${esc(F.q)}" autocorrect="off" autocapitalize="off">
       <label><input type="checkbox" id="hun" ${F.un ? 'checked' : ''}>只看未讀</label>
       <button class="btn sm g" id="hall">全部標為已讀</button><button class="btn sm g" id="hig">📐 隱含成長</button><button class="btn sm g" id="hre">↻ 更新</button>
       <span class="sub" id="hcnt" style="margin-left:auto"></span></div>
@@ -2657,7 +2802,7 @@ function paintEst(code){
   h += `<div class="card" id="repcard"></div>`;
   h += `<div class="tabsm"><button data-ef="all" class="${f === 'all' ? 'on' : ''}">全部紀錄</button><button data-ef="chg" class="${f === 'chg' ? 'on' : ''}">只看上修／下修</button></div>`;
   h += days.map(dd => { const a = by[dd], c0 = a.find(r => r.close) || {};
-    return `<div class="card tl"><h3>${ymd8(dd)} <span class="sub" style="font-weight:400">${String(dd).slice(0, 4)}</span><span class="sub" style="margin-left:auto;font-weight:400">${c0.close ? '收 ' + fp(c0.close) + '・<span data-after="' + c0.close + '"></span>' : ''}</span></h3>
+    return `<div class="card tl"><h3>${ymd8(dd)} <span class="sub" style="font-weight:400">${esc(String(dd).slice(0, 4))}</span><span class="sub" style="margin-left:auto;font-weight:400">${c0.close ? '收 ' + fp(c0.close) + '・<span data-after="' + esc(c0.close) + '"></span>' : ''}</span></h3>
       ${a.sort((x, y) => y.y.localeCompare(x.y)).map(r => { const [t, k] = estKind(r);
         return `<div class="yr"><span class="sub">${esc(r.y)}</span><span>${r.prev != null ? fp(r.prev) + ' → ' : ''}<b>${fp(r.eps)}</b></span><span class="pill ${k}">${t}${r.pct != null && !r.init ? ' ' + sgn(r.pct) + fp(r.pct) + '%' : ''}</span></div>`; }).join('')}</div>`; }).join('') || `<div class="empty">${d.rows.length ? '這段期間只有微調' : '法人預估紀錄裡還沒有這檔（紀錄從自動抓取開始那天起）'}</div>`;
   if (d.rows.length > 1) h += `<div class="card"><h3>📈 各年度 EPS 預估變化</h3><div class="legend" id="ehlg"></div><div class="chart s" id="ehc"></div></div>`;
@@ -2710,7 +2855,7 @@ async function lifeView(){
   const byDay = {}; rows.forEach(r => (byDay[r.d] = byDay[r.d] || []).push(r));
   h += `<div class="card"><h3>明細</h3>${Object.keys(byDay).sort().reverse().map(d => {
     const dexp = byDay[d].filter(r => r.type === '支出').reduce((s, r) => s + r.amt, 0);
-    return `<div class="dayh">${d.slice(5).replace('-', '/')}（${'日一二三四五六'[new Date(d).getDay()]}）<span>${dexp ? '支出 ' + fmt(dexp) : ''}</span></div>` + byDay[d].map(r => `<div class="row" data-en="${esc(r.id)}"><div class="l"><div class="nm">${esc(r.type === '轉帳' ? '🔁 ' + r.ac + ' → ' + r.to : r.cat)}</div><div class="sub">${esc(r.note || '')}${r.ac && r.type !== '轉帳' ? '・' + esc(r.ac) : ''}</div></div><div class="r"><b class="${r.type === '收入' ? 'up' : r.type === '支出' ? 'down' : ''}">${r.type === '收入' ? '+' : r.type === '支出' ? '-' : ''}${fmt(r.amt)}</b></div></div>`).join('');
+    return `<div class="dayh">${esc(d.slice(5).replace('-', '/'))}（${'日一二三四五六'[new Date(d).getDay()]}）<span>${dexp ? '支出 ' + fmt(dexp) : ''}</span></div>` + byDay[d].map(r => `<div class="row" data-en="${esc(r.id)}"><div class="l"><div class="nm">${esc(r.type === '轉帳' ? '🔁 ' + r.ac + ' → ' + r.to : r.cat)}</div><div class="sub">${esc(r.note || '')}${r.ac && r.type !== '轉帳' ? '・' + esc(r.ac) : ''}</div></div><div class="r"><b class="${r.type === '收入' ? 'up' : r.type === '支出' ? 'down' : ''}">${r.type === '收入' ? '+' : r.type === '支出' ? '-' : ''}${fmt(r.amt)}</b></div></div>`).join('');
   }).join('') || '<div class="empty">這個月還沒有紀錄，按右下 ＋ 新增</div>'}</div>`;
   B.innerHTML = h;
   const shift = n => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); SUB.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); lifeView(); };
@@ -2758,7 +2903,7 @@ async function txView(){
   const pf = d.pf;
   const yrs = Object.keys(Object.assign({}, pf.realizedYear, pf.divYear)).sort().reverse();
   let h = `<div class="card"><h3>損益</h3><div class="grid2" style="margin-top:0"><div class="kv"><span class="sub">未實現</span><b>${mk(money(pf.unreal))}</b></div><div class="kv"><span class="sub">已實現＋股利</span><b>${mk(money(pf.realized + pf.divs))}</b></div></div>
-    ${yrs.length ? `<div class="scrollx" style="margin-top:8px"><table><tr><th>年度</th><th>已實現</th><th>股利</th><th>合計</th></tr>${yrs.map(y => { const a = pf.realizedYear[y] || 0, b = pf.divYear[y] || 0; return `<tr><td>${y}</td><td>${money(Math.round(a))}</td><td>${money(Math.round(b))}</td><td>${money(Math.round(a + b))}</td></tr>`; }).join('')}</table></div>` : ''}
+    ${yrs.length ? `<div class="scrollx" style="margin-top:8px"><table><tr><th>年度</th><th>已實現</th><th>股利</th><th>合計</th></tr>${yrs.map(y => { const a = pf.realizedYear[y] || 0, b = pf.divYear[y] || 0; return `<tr><td>${esc(y)}</td><td>${money(Math.round(a))}</td><td>${money(Math.round(b))}</td><td>${money(Math.round(a + b))}</td></tr>`; }).join('')}</table></div>` : ''}
     <div class="btns" style="margin-top:10px"><button class="btn sm g" id="imp">從 LINE 小幫手匯入持股</button></div></div>`;
   if (pf.closed && pf.closed.length) h += `<div class="card"><h3>已出清</h3>${pf.closed.map(x => `<div class="row" data-code="${esc(x.code)}"><div class="l nm">${cn(x.code, x.name)}</div><div class="r">${money(x.realized + x.div)}</div></div>`).join('')}</div>`;
   const rows = d.rows.sort((a, b) => a.d === b.d ? (a.at < b.at ? 1 : -1) : (a.d < b.d ? 1 : -1));
@@ -2793,7 +2938,7 @@ async function txForm(t, after){
   modal(edit ? '編輯交易' : '記一筆交易', `
     <div class="seg" id="tt">${['買進', '賣出', '現金股利', '股票股利'].map(x => `<button data-t="${x}">${x}</button>`).join('')}</div>
     <label>股票</label><div class="search" style="margin:0"><input id="tc" value="${st.code ? esc(st.code + ' ' + (st.name || map[st.code] || '')) : ''}" placeholder="股號或股名" autocomplete="off"><div class="sugg" id="ts" hidden></div></div>
-    <div id="qw"><label>數量</label><div style="display:flex;gap:8px"><input id="tq" inputmode="decimal" value="${st.sh ? st.sh / unit : ''}" style="flex:1"><div class="seg" style="margin:0;width:120px" id="tu"><button data-u="1000">張</button><button data-u="1">股</button></div></div></div>
+    <div id="qw"><label>數量</label><div style="display:flex;gap:8px"><input id="tq" inputmode="decimal" value="${st.sh ? Number(st.sh) / unit : ''}" style="flex:1"><div class="seg" style="margin:0;width:120px" id="tu"><button data-u="1000">張</button><button data-u="1">股</button></div></div></div>
     <div id="pw"><label>成交價</label><input id="tp" inputmode="decimal" value="${esc(st.price || '')}"></div>
     <div id="aw" hidden><label>入帳金額（現金股利）</label><input id="ta" inputmode="decimal" value="${esc(st.amount || '')}"></div>
     <div class="grid2" style="margin-top:0" id="fw"><div><label>手續費（自動算，可改）</label><input id="tf" inputmode="decimal" value="${esc(st.fee)}"></div><div id="txw"><label>交易稅</label><input id="tx" inputmode="decimal" value="${esc(st.tax)}"></div></div>
@@ -2803,26 +2948,41 @@ async function txForm(t, after){
     <div class="btns" style="margin-top:14px"><button class="btn" id="tsv" style="flex:1">儲存，接著記下一筆</button><button class="btn g" id="tdone">完成</button>${edit ? '<button class="btn red" id="tdl">刪除</button>' : ''}</div>`, (m, close) => {
     let feeTouched = !!edit, taxTouched = !!edit;
     let ALLTX = null;
-    const posCalc = trs => { let sh = 0, cost = 0; trs.slice().sort((x, y) => x.d === y.d ? (x.at < y.at ? -1 : 1) : (x.d < y.d ? -1 : 1)).forEach(r => {
-      if (r.type === '買進'){ sh += r.sh; cost += r.sh * r.price + (r.fee || 0); }
-      else if (r.type === '股票股利'){ sh += r.sh; }
-      else if (r.type === '賣出' && sh > 0){ const s2 = Math.min(r.sh, sh), c2 = cost / sh * s2; sh -= s2; cost -= c2; } });
-      return {sh, cost, avg: sh ? cost / sh : 0}; };
+    // 按交易日期、入帳時間套用移動平均。當日新單排在已入帳交易之後。
+    const posCalc = trs => {
+      let sh = 0, cost = 0;
+      const order = r => r.id === '__cur' ? '\uffff' : String(r.at ?? '');
+      const ordered = trs.slice().sort((x, y) => String(x.d).localeCompare(String(y.d)) ||
+        order(x).localeCompare(order(y), 'en', {numeric: true}));
+      for (const r of ordered){
+        const count = Number(r.sh);
+        if (!(count > 0) || !Number.isFinite(count)) continue;
+        if (r.type === '買進'){
+          sh += count; cost += count * Number(r.price) + Number(r.fee || 0);
+        } else if (r.type === '股票股利') sh += count;
+        else if (r.type === '賣出' && sh > 0){
+          const remaining = Math.max(0, sh - count);
+          cost = remaining ? cost * remaining / sh : 0;
+          sh = remaining;
+        }
+      }
+      return {sh, cost, avg: sh ? cost / sh : 0};
+    };
     function sum(){
       const box = $('#tsum', m); if (!box) return;
       const c = (($('#tc', m).value.trim().match(/^\d{4,6}[A-Z]?/i) || [''])[0]).toUpperCase();
       if (!c || !ALLTX){ box.innerHTML = ''; return; }
       const rows = ALLTX.rows.filter(r => r.code === c), others = rows.filter(r => !edit || r.id !== t.id);
-      const cur = {id: '__cur', d: $('#td', m).value || today(), at: edit ? (t.at || '') : '9', type: st.type, sh: qty(), price: +$('#tp', m).value || 0, fee: +$('#tf', m).value || 0};
+      const cur = {id: edit ? t.id : '__cur', d: $('#td', m).value || today(), at: edit ? (t.at || '') : '9', type: st.type, sh: qty(), price: +$('#tp', m).value || 0, fee: +$('#tf', m).value || 0};
       const hasCur = (st.type === '買進' || st.type === '賣出' || st.type === '股票股利') && cur.sh > 0 && (st.type === '股票股利' || cur.price > 0);
       const ps = posCalc(hasCur ? others.concat([cur]) : others);
       const h = (ALLTX.pf.hold || []).find(x => x.code === c);
       const px = (RTQ && RTQ.q && RTQ.q[c] && RTQ.q[c].p) || (h && h.price) || 0;
-      const mv = Math.round(px * ps.sh), pl = px && ps.sh ? mv - Math.round(ps.cost) : null;
+      const mv = Math.round(px * ps.sh), pl = px && ps.sh ? Math.round(px * ps.sh - ps.cost) : null;
       const pend = others.some(r => /成本待填/.test(r.note || '')) || (edit && /成本待填/.test($('#tn', m).value || ''));
       box.innerHTML = `<div class="card" style="margin:14px 0 0;padding:12px"><div class="sub" style="margin-bottom:6px">📊 ${esc(c)} 這檔合計${hasCur ? '（含你正在輸入的這筆）' : ''}</div>
         <div class="grid3" style="margin-top:0"><div class="kv"><span class="sub">持有</span><b class="m">${shTxt(ps.sh)}</b></div><div class="kv"><span class="sub">平均成本</span><b class="m">${ps.sh ? fp(Math.round(ps.avg * 100) / 100) : '—'}</b></div><div class="kv"><span class="sub">總成本</span><b class="m">${fmt(Math.round(ps.cost))}</b></div></div>
-        <div class="grid2" style="margin-top:8px"><div class="kv"><span class="sub">市值${px ? '（現價 ' + fp(px) + '）' : ''}</span><b class="m">${px ? fmt(mv) : '—'}</b></div><div class="kv"><span class="sub">未實現損益</span><b class="m">${pl == null ? '—' : money(pl)}</b></div></div>
+        <div class="grid2" style="margin-top:8px"><div class="kv"><span class="sub">市值${px ? '（現價 ' + fp(px) + '）' : ''}</span><b class="m">${px ? fmt(mv) : '—'}</b></div><div class="kv"><span class="sub">未實現損益（未扣賣出費稅）</span><b class="m">${pl == null ? '—' : money(pl)}</b></div></div>
         ${pend ? '<div class="sub" style="margin-top:8px;color:#f5a623">⚠️ 這檔有一筆「成本待填」的暫代紀錄：請直接把它的價格改成真實買進價，不要另外再新增，否則平均成本會被拉歪。</div>' : ''}
         ${others.length ? '<div class="sub" style="margin:10px 0 2px">這檔其他交易（點一下可編輯）</div>' + others.slice().sort((x, y) => x.d < y.d ? 1 : -1).map(txRow).join('') : ''}
         <div class="btns" style="margin-top:10px"><button class="btn sm g" id="tmore">＋ 再記一筆 ${esc(c)}（不同股數／價格）</button></div></div>`;
@@ -2868,7 +3028,7 @@ async function txForm(t, after){
         tax: +$('#tx', m).value || 0, amount: +$('#ta', m).value || 0, d: $('#td', m).value, note: $('#tn', m).value};
       if (st.type === '現金股利') a.sh = 0;
       $('#tsv', m).disabled = true;
-      try { await call('txSave', a); close(); toast('✅ 已儲存，可以接著記下一筆'); ls.set('home', null); if (after) after(); txForm({code: c, name: map[c] || st.name || '', type: st.type === '現金股利' ? '買進' : st.type, d: a.d}, after); }
+      try { await call('txSave', a); close(); toast('✅ 已儲存，可以接著記下一筆'); if (after) after(); txForm({code: c, name: map[c] || st.name || '', type: st.type === '現金股利' ? '買進' : st.type, d: a.d}, after); }
       catch(x){ toast(x.message, 3500); $('#tsv', m).disabled = false; }
     };
     if (edit) $('#tdl', m).onclick = async () => { if (!(await confirmBox('刪除這筆交易？'))) return; try{ await call('txDel', {id: t.id}); close(); toast('已刪除'); if (after) after(); }catch(x){ toast(x.message); } };
@@ -2877,10 +3037,10 @@ async function txForm(t, after){
 
 // ====================== 資產 ======================
 async function vAsset(){
-  const M = $('#main');
+  const M = $('#main'), seq = SEQ;
   M.innerHTML = loading();
-  let d; try { d = await call('assets'); } catch(e){ M.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
-  if (VIEW !== 'asset') return;
+  let d; try { d = await call('assets'); } catch(e){ if (seq !== SEQ) return; M.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if (seq !== SEQ || VIEW !== 'asset') return;
   const asA = d.accounts.filter(a => a.kind !== '負債'), liA = d.accounts.filter(a => a.kind === '負債');
   const acRow = a => `<div class="row" data-ac="${esc(a.id)}"><div class="l"><div class="nm">${esc(a.name)}${a.name === d.settle ? '<span class="tag">股票交割</span>' : ''}</div><div class="sub">${esc(a.cat || a.kind)}${a.note ? '・' + esc(a.note) : ''}</div></div><div class="r"><b class="m">${fmt(a.bal)}</b></div></div>`;
   let h = `<div class="card"><div class="sub">淨資產＝現金存款＋股票市值－負債</div><div class="big">${mk(fmt(d.net))}</div>
@@ -2907,7 +3067,7 @@ function acForm(a){
   const cats = {資產: ['現金', '銀行', '證券交割', '外幣', '電子支付', '定存', '保單', '其他'], 負債: ['信用卡', '房貸', '信貸', '車貸', '其他']};
   modal(a ? '帳戶：' + a.name : '新增帳戶', `
     ${a ? `<div class="kv"><span class="sub">目前餘額（App 算的）</span><b class="mid">${fmt(a.bal)}</b></div>
-      <label>校正餘額（輸入銀行／信用卡 App 上的實際金額${a.kind === '負債' ? '，欠款填正數' : ''}）</label><div style="display:flex;gap:8px"><input id="cb" inputmode="decimal" placeholder="${a.bal}"><button class="btn" id="cbs" style="white-space:nowrap">校正</button></div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0 4px">` : ''}
+      <label>校正餘額（輸入銀行／信用卡 App 上的實際金額${a.kind === '負債' ? '，欠款填正數' : ''}）</label><div style="display:flex;gap:8px"><input id="cb" inputmode="decimal" placeholder="${esc(a.bal)}"><button class="btn" id="cbs" style="white-space:nowrap">校正</button></div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0 4px">` : ''}
     <div class="seg" id="ak" style="margin-top:10px"><button data-k="資產">資產</button><button data-k="負債">負債</button></div>
     <label>名稱</label><input id="an" value="${esc(st.name)}" placeholder="例如：玉山銀行、國泰信用卡">
     <label>類別</label><div class="chips" id="acat"></div>
@@ -2935,6 +3095,7 @@ function acForm(a){
 
 // ====================== 設定 ======================
 async function openSettings(){
+  if (!paired()) return pairScreen();
   const close0 = modal('設定', loading());
   let s; try { s = await call('settings'); } catch(e){ close0(); return toast(e.message, 4000); }
   close0();
@@ -2957,7 +3118,7 @@ async function openSettings(){
     <label>支出</label><textarea id="se" rows="3">${esc(s.set.expCats)}</textarea>
     <label>收入</label><textarea id="si" rows="2">${esc(s.set.incCats)}</textarea>
     <div class="btns" style="margin-top:16px"><button class="btn" id="ss" style="flex:1">儲存</button></div>
-    <div class="sub" style="margin-top:16px">${s.dataUrl ? `📄 <a href="${esc(s.dataUrl)}" target="_blank">打開記帳資料試算表</a>（可以直接在裡面改）<br>` : ''}
+    <div class="sub" style="margin-top:16px">${s.dataUrl ? `📄 <a href="${safeHref(s.dataUrl)}" target="_blank" rel="noopener noreferrer">打開記帳資料試算表</a>（可以直接在裡面改）<br>` : ''}
     排程：${s.triggers.length ? esc(s.triggers.join('、')) : '<b>還沒建立</b> <button class="btn sm g" id="sinit">建立</button>'}<br>版本 ${esc(s.ver)}</div>`, (m, close) => {
     mediaSettings($('#msx', m));
     $('#spl', m).onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch(e){ return linkGuide(); } const c = parseBotLink(t); if (!c) return linkGuide();
@@ -2976,13 +3137,50 @@ async function openSettings(){
   });
 }
 
+// 僅在行動瀏覽器提供安裝。原生安裝事件只能使用一次。
+(function installHint(){
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(navigator.userAgent);
+  if (!ios && !android) return;
+  const box = $('#installHint'), goBtn = $('#installGo');
+  const wide = matchMedia('(min-width:1000px)'), standalone = matchMedia('(display-mode: standalone)');
+  let pending = null, dismissed = ls.get('installDismissed', false);
+  function eligible(){ return !wide.matches && !standalone.matches && !navigator.standalone && !dismissed; }
+  function paint(){
+    box.hidden = !eligible() || !(ios || pending);
+    goBtn.hidden = ios;
+    $('#installHelp').textContent = ios ? '點瀏覽器的「分享」→「加入主畫面」→「新增」。' : '加入後就能從主畫面直接開啟。';
+  }
+  function close(){
+    dismissed = true; pending = null; box.hidden = true;
+    ls.set('installDismissed', true);
+  }
+  $('#installClose').onclick = close;
+  window.addEventListener('appinstalled', close);
+  if (android) window.addEventListener('beforeinstallprompt', e => {
+    if (!eligible()) return;
+    e.preventDefault(); pending = e; paint();
+  });
+  goBtn.onclick = async () => {
+    if (!pending || !eligible()) return;
+    const event = pending; pending = null; box.hidden = true;
+    try { await event.prompt(); await event.userChoice; close(); }
+    catch(e){ toast('無法啟動安裝，請從瀏覽器選單加入主畫面'); }
+  };
+  for (const media of [wide, standalone]){
+    if (media.addEventListener) media.addEventListener('change', paint);
+    else media.addListener(paint);
+  }
+  paint();
+})();
 applyPriv();
 (function boot(){
   if (!CFG && !window.__testApi) return pairScreen();
   const bl = parseBotLink(location.href);
   if (bl){ try { history.replaceState(null, '', location.pathname); } catch(e){} saveBotLink(bl).catch(e => toast('❌ 連結小幫手失敗：' + e.message, 4500)); }
   setTimeout(() => loadCharts().catch(() => {}), 200);
-  if (LISTS) setTimeout(prefetchStocks, 600);
+  if (LISTS) setTimeout(() => prefetchStocks().catch(() => {}), 600);
   setTimeout(prefetchAll, 2500);
   if (hashRoute()) return;
   const l = ls.get('last', null); try { if (l && TITLES[l.v]) return go(l.v, l.arg || undefined, {tab: true}); } catch(e){} go('stock', undefined, {tab: true}); })();
@@ -2990,8 +3188,10 @@ applyPriv();
 if ('serviceWorker' in navigator && location.protocol === 'https:'){
   const hadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => { r.update().catch(() => {}); }).catch(() => {});
-  // v2.33 有新版就自動重新整理一次（不用自己關掉重開兩次）
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !window.__swReload){ window.__swReload = 1; location.reload(); } });
+  // 背景更新不打斷記帳、配對或其他尚未儲存的輸入。
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadSW) toast('Atlas 已更新，完成操作後重新整理即可使用新版', 5000);
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });   // 從背景切回來也檢查新版
 }
 </script>
