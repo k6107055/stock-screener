@@ -2,19 +2,31 @@ name: 龍頭與補漲研究（一次性）
 on:
   push:
     branches: [leader-bt]
-    paths: ['leadbt/fetch.py']
+    paths: ['leadbt/px.py', 'leadbt/pe.py']
 permissions:
   contents: read
 jobs:
-  bt:
+  px:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: {python-version: '3.11'}
       - run: pip install -q pandas numpy requests yfinance
-      - run: mkdir out && python leadbt/fetch.py
+      - run: mkdir out && python leadbt/px.py
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: leadbt, path: out, retention-days: 7}
+        with: {name: px, path: out, retention-days: 7}
+  pe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - run: pip install -q pandas numpy requests yfinance
+      - run: mkdir out && python leadbt/pe.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: pe, path: out, retention-days: 7}
