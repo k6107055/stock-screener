@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         優分析決策台
 // @namespace    uanalyze-decision-desk
-// @version      2.2.0
-// @description  打開就知道今天要做什麼：該不該賣、法人的錢往哪個產業、能不能買、買多少
+// @version      2.3.0
+// @description  打開就知道今天要做什麼：該不該賣、法人的錢往哪個產業、點進產業看個股估值、買多少
 // @match        https://pro.uanalyze.com.tw/lab/dashboard/*
 // @run-at       document-start
 // @grant        none
@@ -10,20 +10,28 @@
 // @updateURL    https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // @downloadURL  https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // ==/UserScript==
+/* 說明（2.3）
+ * 順風產業：外層只列產業（名稱、理由、檔數），點進產業才列個股估值；其他分頁的次要內容用 fold() 收合，預設關閉。
+ * 估值全在瀏覽器算：預估來自優分析的每日法人平均 EPS（最近一次更新往前 7 天內取平均，超過 180 天標舊），收盤價來自證交所與櫃買每日檔。
+ * 隱含成長：兩段式反推，第 1～5 年 g、第 6～10 年 5%、永續 2%、折現率 10%。驗算：股價 688、EPS 12.5 → 37.8%。
+ * 家數：只在使用者自己開過「法人預估」頁後才補得上，不碰登入資訊。估值不計入分數。
+ */
 (function () {
   'use strict';
   if (window.__udx) return;
   const LAB = 'lynch-tengrower';
   const API = 'https://cronjob.uanalyze.com.tw/data_fetch/api/';
   const RAW = 'https://raw.githubusercontent.com/k6107055/stock-screener/chips-data/';
-  const S = { code: null, siteCode: null, open: false, tab: 'today', info: {}, guide: {}, data: {}, token: 0, scan: null };
+  const S = { code: null, siteCode: null, open: false, tab: 'today', info: {}, guide: {}, data: {}, token: 0, scan: null, theme: null, fold: {}, sort: { k: 'gap', up: true }, vfail: {} };
   window.__udx = S;
 
   /* ---------- 儲存（只存在這台電腦的這個瀏覽器） ---------- */
   const KEY = 'udx_v1';
   let st = {};
   try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { st = {}; }
-  st = Object.assign({ hold: {}, extra: [], pos: {}, capital: '', risk: 1, auto: true, log: {}, last: {}, scan: null, flow: null, fund: null, guideDone: false, why: false }, st);
+  st = Object.assign({ hold: {}, extra: [], pos: {}, capital: '', risk: 1, auto: true, log: {}, last: {}, scan: null, flow: null, fund: null, guideDone: false, why: false, val: {} }, st);
+  // 各家預估的家數另外存一格，同時開兩個分頁時才不會互相蓋掉
+  const firmDB = v => { try { if (v) localStorage.setItem('udx_firm', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('udx_firm') || '{}'); } catch (e) { /* 空間不足時略過 */ } return v || {}; };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 空間不足時略過 */ } };
 
   /* ---------- 被動讀取頁面自己載入的資料（不碰登入資訊） ---------- */
@@ -37,13 +45,19 @@
         if (S.code === m[1]) { paintPill(); if (S.tab === 'judge') paint(); }
       } else if ((m = /\/api\/guides\/(\w+)/.exec(url))) {
         const d = JSON.parse(body).data; if (d && d.stages) { S.guide[m[1]] = d; if (S.code === m[1]) paintGuide(); }
+      } else if (/\/EPSFilterTable/.test(url)) {
+        // 開「法人預估」頁時順手記下每筆是哪一家，估值表才標得出家數
+        const d = (JSON.parse(body).data || {}).data || {}, FM = firmDB(); let ch = 0;
+        Object.values(d).forEach(a => Array.isArray(a) && a.forEach(r => { const c = r.stock_code, z = String(r.date || ''), b = r.TypeOfInvestmentBank; if (!c || !b || !/^\d{8}$/.test(z)) return; const f = FM[c] = FM[c] || {}; (f[z] = f[z] || {})[b] = [3, 4, 5, 6, 7].map(k => num(String(r['uae1019' + k + '_cp'] || '').split(',')[0])); ch = 1; }));
+        if (ch) { const old = dayNo(String(today())) - 200; Object.keys(FM).forEach(c => { Object.keys(FM[c]).forEach(z => { if (dayNo(z) < old) delete FM[c][z]; }); if (!Object.keys(FM[c]).length) delete FM[c]; }); firmDB(FM); }
       }
     } catch (e) { /* 格式不同就略過 */ }
   };
+  const WATCH = /WebStockInfo\/|\/api\/guides\/|\/EPSFilterTable/;
   const xo = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (m, u) {
     const url = String(u);
-    if (/WebStockInfo\/|\/api\/guides\//.test(url)) this.addEventListener('load', () => {
+    if (WATCH.test(url)) this.addEventListener('load', () => {
       if (this.status === 200) seen(url, typeof this.response === 'string' ? this.response : JSON.stringify(this.response));
     });
     return xo.apply(this, arguments);
@@ -52,7 +66,7 @@
   window.fetch = function (a) {
     const p = fo.apply(this, arguments);
     const url = String((a && a.url) || a);
-    if (/WebStockInfo\/|\/api\/guides\//.test(url)) p.then(r => { if (r.ok) r.clone().text().then(b => seen(url, b)).catch(() => {}); }).catch(() => {});
+    if (WATCH.test(url)) p.then(r => { if (r.ok) r.clone().text().then(b => seen(url, b)).catch(() => {}); }).catch(() => {});
     return p;
   };
 
@@ -257,6 +271,8 @@ LED:3714 6168 4956 2426 3031
   const fTag = t => { const f = fundOf(t); return f ? chip(FUND[f.k][0], FUND[f.k][1]) : ''; };
   const byBest = (a, b) => ((fundOf(b.t) || {}).k === 'good') - ((fundOf(a.t) || {}).k === 'good') || b.rk - a.rk;
   const picksOf = t => hits().filter(h => T_OF[h[0]] === t).sort((a, b) => b[3] - a[3] || (b[9] >= 30) - (a[9] >= 30) || b[6] - a[6]);
+  // 收合區塊：平常只留標題，點了才展開；重畫時保留開合狀態
+  const fold = (id, title, html, note, def) => `<details class="fd" data-fold="${id}" ${(S.fold[id] == null ? def : S.fold[id]) ? 'open' : ''}><summary>${title}${note ? `　<span class="mut" style="font-weight:400">${note}</span>` : ''}</summary>${html}</details>`;
   const chip = (txt, k) => `<span class="tag ${k}">${txt}</span>`;
   const stTag = s => chip(ST[s][0], ST[s][1]);
   const windTag = c => { const w = wind(c); return w ? chip(WIND[w][0], WIND[w][1]) : ''; };
@@ -282,12 +298,66 @@ LED:3714 6168 4956 2426 3031
   }
   async function extra(code) {
     const o = S.data[code]; if (!o || o.x) return o && o.x;
-    const [F, K, C] = await Promise.allSettled([getJ('HustoricalForecastEPS_Value_Yearly/' + code), getJ('KLine_Daily_Weekly_Monthly/' + code), getJ('FundFlow_InstitutionalInvestors/' + code)]);
+    const [F, K, C] = await Promise.allSettled([fcst(code), getJ('KLine_Daily_Weekly_Monthly/' + code), getJ('FundFlow_InstitutionalInvestors/' + code)]);
     const x = {};
-    try { const m = {}; Object.values(F.value.data.data).forEach(v => { if (v && v.Data) m[v.ChineseAccount] = v.Data; }); x.rev = revise(m); } catch (e) { x.rev = { list: [], chg: null }; }
+    try { x.rev = revise(F.value); } catch (e) { x.rev = { list: [], chg: null }; }
     try { const D = K.value.data.data.Daily, ks = Object.keys(D.DailyClose).sort(); x.date = ks[ks.length - 1]; x.close = num(D.DailyClose[x.date]); const pv = num(D.DailyClose[ks[ks.length - 2]]); x.chg = pv ? x.close / pv - 1 : null; x.low10 = Math.min(...Object.values(D.DailyLow).map(num).filter(v => v)); } catch (e) { /* 無日線 */ }
     try { const d = C.value.data.data; x.f20 = num(d.Big3TradingNetshares_Cumulative_20D_AsofTotalShares_latestonly); x.f60 = num(d.Big3TradingNetshares_Cumulative_60D_AsofTotalShares_latestonly); } catch (e) { /* 無籌碼 */ }
     o.x = x; return x;
+  }
+
+  /* ---------- 估值：2027 本益比、PEG、隱含成長（全部在瀏覽器算，不用 AI） ---------- */
+  // 基期年：年報 3 月底才公布完，所以 1～3 月仍用去年當基期
+  const baseY = () => { const d = new Date(); return d.getMonth() < 3 ? d.getFullYear() - 1 : d.getFullYear(); };
+  async function fcst(code) {
+    const j = await getJ('HustoricalForecastEPS_Value_Yearly/' + code), m = {};
+    Object.values((j.data || {}).data || {}).forEach(v => { if (v && v.Data) m[v.ChineseAccount] = v.Data; });
+    st.val[code] = pickF(m, baseY()); delete S.vfail[code]; return m;
+  }
+  // 同一天有兩年預估的才用；取最近一次更新往前 7 天內的平均，太早的不混進來
+  function pickF(m, y) {
+    const A = m[y] || {}, B = m[y + 1] || {}, all = Object.values(m).flatMap(o => Object.keys(o)).sort(), o = { day: today(), y, last: all[all.length - 1] || null, u: [], b: null };
+    const D = Object.keys(B).filter(k => num(A[k]) != null && num(B[k]) != null).sort(), z = D[D.length - 1];
+    if (z) o.u = D.filter(k => dayNo(z) - dayNo(k) <= 7).map(k => [k, num(A[k]), num(B[k])]);
+    else { const k = Object.keys(B).filter(k => num(B[k]) != null).sort().pop(); if (k) o.b = [k, num(B[k])]; }
+    return o;
+  }
+  // 第 1～5 年成長 g、第 6～10 年 5%、之後永續 2%、折現率 10% 的現值
+  const pv = (e, g) => { let t = 0, x = e; for (let k = 1; k <= 10; k++) { x *= 1 + (k <= 5 ? g : 0.05); t += x / Math.pow(1.1, k); } return t + x * 1.02 / 0.08 / Math.pow(1.1, 10); };
+  function implied(p, e) { if (!(p > 0 && e > 0)) return null; let a = -0.9, b = 3; if (pv(e, a) > p || pv(e, b) < p) return null; for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if (pv(e, m) < p) a = m; else b = m; } return (a + b) / 2; }
+  function valOf(p, v) {
+    const r = { p }; if (!v) return r; const Y = v.y, no = {}; r.no = no; r.last = v.last;
+    const e0 = v.u.length ? avg(v.u.map(x => x[1])) : null, e1 = v.u.length ? avg(v.u.map(x => x[2])) : v.b ? v.b[1] : null;
+    r.e0 = e0; r.e1 = e1; r.d1 = v.u.length ? v.u[0][0] : v.b ? v.b[0] : null; r.d2 = v.u.length ? v.u[v.u.length - 1][0] : r.d1; r.days = v.u.length;
+    if (r.d2) r.old = dayNo(String(today())) - dayNo(r.d2) > 180;
+    if (!p) no.pe = no.peg = no.g = '沒有收盤價';
+    if (e1 == null) { no.pe = no.peg = no.g = no.gr = v.last ? `沒有 ${Y + 1} 年預估，最後一筆是 ${v.last.slice(0, 4)}/${v.last.slice(4, 6)}` : '沒有法人預估'; return r; }
+    if (e1 > 0) { if (p) r.pe = p / e1; } else no.pe = no.peg = no.gr = `預估 ${Y + 1} 年虧損`;
+    if (e0 == null) no.peg = no.g = no.gr = `沒有 ${Y} 年預估`;
+    else if (e0 <= 0) no.peg = no.g = no.gr = `預估 ${Y} 年虧損，沒有基期可比`;
+    else {
+      if (e1 > 0) { r.gr = e1 / e0 - 1; r.low = r.gr > 1; }
+      if (p) { r.g = implied(p, e0); if (r.g == null) no.g = '超出可計算範圍'; }
+      if (r.gr <= 0) no.peg = no.peg || '預估獲利沒有成長'; else if (r.pe) r.peg = r.pe / (r.gr * 100);
+      if (r.g != null && r.gr != null) { r.gap = r.g - r.gr; r.hot = r.gap >= 0; }
+    }
+    return r;
+  }
+  // 家數：這個資料來源只給當天平均。看過「法人預估」頁的，用各家平均對得上才標確定的家數
+  function firmsOf(f, v) {
+    if (!f || !v || !v.u.length) return null; const all = new Set(); let ok = true;
+    v.u.forEach(([z, a, b]) => { const L = Object.entries(f[z] || {}); L.forEach(x => all.add(x[0])); const m = k => { const q = L.map(x => x[1][k]).filter(n => n != null); return q.length ? avg(q) : null; }; if (![0, 1, 2, 3].some(k => m(k) != null && m(k + 1) != null && Math.abs(m(k) - a) < 0.02 && Math.abs(m(k + 1) - b) < 0.02)) ok = false; });
+    return all.size ? { n: all.size, ok } : null;
+  }
+  const md = z => { z = String(z).replace(/-/g, ''); return `${+z.slice(0, 4) === new Date().getFullYear() ? '' : z.slice(0, 4) + '/'}${+z.slice(4, 6)}/${+z.slice(6, 8)}`; };
+  // 收盤價：證交所、櫃買每日檔跟個股日線，取日期比較新的
+  function closeOf(c) { const k = S.flow && S.flow.stk[c], x = (S.data[c] || {}).x, a = k && k[0] ? [k[0], S.flow.d.replace(/-/g, '')] : null; return x && x.close && (!a || x.date > a[1]) ? [x.close, x.date] : a || [null, null]; }
+  async function loadVal(t) {
+    if (S.valBusy) return; const fresh = c => st.val[c] && st.val[c].day === today(), L = TH[t].filter(c => !fresh(c) && !S.vfail[c]); if (!L.length) return;
+    S.valBusy = t; Object.keys(st.val).forEach(c => { if (!fresh(c)) delete st.val[c]; }); let stop = false, k = 0;
+    const show = () => { if (S.open && S.tab === 'flow' && S.theme === t) paintFlow(); };
+    const run = async () => { while (L.length && !stop) { const c = L.shift(); try { await fcst(c); } catch (e) { S.vfail[c] = e.message || '讀取失敗'; if (e.status === 403 || e.status === 429) { stop = true; L.splice(0).forEach(q => { S.vfail[q] = e.message; }); } } if (++k % 6 === 0) show(); } };
+    await Promise.all([run(), run(), run()]); S.valBusy = null; save(); show(); if (S.theme && S.theme !== t && S.open && S.tab === 'flow') loadVal(S.theme);
   }
 
   /* ---------- 判決 ---------- */
@@ -423,6 +493,10 @@ body.dark #udx{--bg:#1d1d1f;--card:#29292c;--ink:#f1f1f3;--mut:#b0b0b8;--mut2:#7
 #udx .tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}#udx .it.th{grid-template-columns:150px 120px 92px minmax(0,1fr)}#udx .pick b{font-weight:700}#udx .money{display:grid;grid-template-columns:1fr 1fr;gap:18px}#udx .money button{display:flex;justify-content:space-between;gap:10px;width:100%;padding:5px 6px!important;border-top:1px solid var(--grid)!important;border-radius:0;color:var(--ink)}#udx .money button:hover{background:var(--chip)}
 #udx .ck{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;margin:0}#udx b,#udx span,#udx h1,#udx h2,#udx dt{color:inherit}#udx .it,#udx .step,#udx .card,#udx .hd,#udx .q,#udx .ans,#udx details{color:var(--ink)}#udx .ck .t.t{font-weight:700;color:var(--ink)}#udx .pri,#udx .ghost,#udx .pick{width:auto!important;display:inline-block!important}#udx .ck .s{display:block;font-size:12.5px;color:var(--mut)}#udx .ck>.dot{margin-top:3px}
 #udx summary{cursor:pointer;font-weight:700;padding:10px 16px;background:var(--card);border-radius:10px;color:var(--ink)}#udx details{margin-bottom:12px}#udx details[open]>summary{margin-bottom:12px}#udx tr.cur td{background:var(--chip)}
+#udx .fd>summary{padding:12px 16px}#udx .card .fd{margin:10px 0 0}#udx .card .fd>summary{background:var(--chip);padding:8px 12px;font-size:13px}
+#udx button.tc{display:flex;flex-direction:column;gap:6px;text-align:left;padding:14px 16px;background:var(--card);border:1px solid transparent;color:var(--ink);width:100%}#udx button.tc:hover{border-color:var(--brand)}#udx .tc .tt{display:flex;justify-content:space-between;font-size:18px;font-weight:700;line-height:1.3}#udx .tc .ft{color:var(--mut);font-size:13px}
+#udx .na{color:var(--mut);font-size:13px}#udx th button{color:var(--mut);font-weight:500}#udx th[aria-sort] button{color:var(--ink);font-weight:700}#udx .vt td.y{text-align:left;color:var(--mut);font-size:13px;white-space:normal;min-width:150px}#udx .so{display:none}
+@media(max-width:900px){#udx .so{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}#udx .vt thead{display:none}#udx .vt,#udx .vt tbody{display:block}#udx .vt tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;padding:10px 4px;border-bottom:1px solid var(--grid)}#udx .vt td{display:block;border:0;padding:0;text-align:left;white-space:normal}#udx .vt td.nm,#udx .vt td.y{grid-column:1/-1}#udx .vt td.y:empty{display:none}#udx .vt td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut)}#udx .r2{grid-template-columns:minmax(0,1fr)!important}}
 #udx .tip3{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#udx .pick{padding:5px 11px!important;border:1px solid var(--line)!important;border-radius:6px;color:var(--ink)}#udx .pick[aria-pressed=true]{background:var(--brandbg);color:#1d1400;font-weight:700}
 #udx ul{margin:0;padding-left:18px;list-style:disc}#udx li{margin-bottom:5px}#udx .key{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 12px}#udx .key:first-child{margin-left:0}
 #udx-tip{position:fixed;z-index:60;pointer-events:none;background:#111;color:#fff;padding:5px 9px;border-radius:5px;font:12.5px/1.4 "Noto Sans TC","Microsoft JhengHei",sans-serif;display:none;max-width:320px}
@@ -507,13 +581,13 @@ body.dark #udx{--bg:#1d1d1f;--card:#29292c;--ink:#f1f1f3;--mut:#b0b0b8;--mut2:#7
     const setup = !st.guideDone && L.length ? `<div class="card" style="margin-bottom:12px"><p class="q">有哪一檔是你真的買了的？點一下</p><p class="mut">下面是你在優分析右側的清單，目前全部當成「觀察」。標成持有的，之後符合賣出條件會排在最上面提醒你。</p><div class="tip3">${L.map(([c, n]) => `<button class="pick" data-pick="${esc(c)}" aria-pressed="${isHold(c)}">${esc(c)} ${esc(n)}</button>`).join('')}</div><button class="pri" data-done>${H.length ? `好了，持有 ${H.length} 檔` : '都只是觀察'}</button></div>` : '';
     // 1 淘汰
     const a1 = busy ? '正在檢查你的清單…' : sell.length ? `${sell.length} 檔持股符合賣出條件` : out.length ? `${H.length ? '持股都可以續抱；' : ''}觀察清單有 ${out.length} 檔可以先移開` : H.length ? '沒有要淘汰的，全部續抱' : '沒有要淘汰的';
-    const s1 = `${hr.filter(r => r.o).sort((a, b) => RANK[a.v.k] - RANK[b.v.k]).map(r => line(r, r.v.t, r.v.k)).join('')}${wOK.length ? `${H.length ? '<p class="sm mut" style="margin-top:12px">觀察清單</p>' : ''}${wOK.map(r => line(r, wv(r)[0], wv(r)[1])).join('')}` : ''}${out.length ? '<p class="sm mut" style="margin-top:8px">「先移開」是分數在 4 分以下，或所屬產業逆風。不是永遠不看，等條件變好再加回來。</p>' : ''}`;
+    const s1 = `${hr.filter(r => r.o).sort((a, b) => RANK[a.v.k] - RANK[b.v.k]).map(r => line(r, r.v.t, r.v.k)).join('')}${wOK.length ? `${H.length ? '<p class="sm mut" style="margin-top:12px">觀察清單</p>' : ''}${out.map(r => line(r, wv(r)[0], wv(r)[1])).join('')}${wOK.length > out.length ? `<div style="margin-top:10px">${fold('watch', `其他觀察中的 ${wOK.length - out.length} 檔`, wOK.filter(r => !out.includes(r)).map(r => line(r, wv(r)[0], wv(r)[1])).join(''), '現在不用處理')}</div>` : ''}` : ''}${out.length ? '<p class="sm mut" style="margin-top:8px">「先移開」是分數在 4 分以下，或所屬產業逆風。不是永遠不看，等條件變好再加回來。</p>' : ''}`;
     // 2 順風產業
     const load = `<p class="mut">${S.flowErr ? '讀不到產業資料（' + esc(S.flowErr) + '），稍後重新整理。' : '正在整理產業強弱，第一次約需 20 秒…'}</p>`;
     let s2 = load, s3 = load;
     if (F) {
       const T = tails().sort(byBest), nw = T.filter(t => t.pw && t.pw !== 'tail');
-      const row = t => { const p = picksOf(t.t).filter(h => h[3] >= BUY); return `<div class="it th" role="button" tabindex="0" data-theme="${t.t}"><b>${t.t}</b><b class="${cls(t.ab)}">近半年 ${sg(t.ab)}</b><span>${fTag(t.t)}</span><span class="sm w">${p.length ? `可以看 ${p.slice(0, 3).map(h => `${h[0]} ${esc(h[1])}`).join('、')}` : '<span class="mut">目前沒有 7 分以上的股票</span>'}</span></div>`; };
+      const row = t => { const p = picksOf(t.t).filter(h => h[3] >= BUY); return `<div class="it th" role="button" tabindex="0" data-theme="${t.t}"><b>${t.t}</b><b class="${cls(t.ab)}">近半年 ${sg(t.ab)}</b><span>${fTag(t.t)}</span><span class="sm w">${p.length ? `${p.length} 檔 7 分以上，點進去看估值` : '<span class="mut">點進去看個股估值</span>'}</span></div>`; };
       s2 = T.length ? `<p class="ans">有 ${T.length} 個：${T.slice(0, 4).map(t => t.t).join('、')}${T.length > 4 ? '等' : ''}</p><p class="mut">${envLine(F)}，${F.env < 40 ? '多數在跌、少數在漲，所以選對產業比平常更重要。' : F.env < 60 ? '漲跌互見。' : '多數產業都在漲。'}${nw.length ? `這週新加入：${nw.map(t => t.t).join('、')}。` : ''}</p>${T.slice(0, 6).map(row).join('')}<p style="margin-top:10px"><button class="ghost" data-tab="flow">看全部 ${T.length} 個順風產業和要避開的</button></p>` : `<p class="ans">現在沒有順風的產業</p><p class="mut">${envLine(F)}。這很少見，過去 14 年幾乎都出現在大跌的谷底附近，所以不用急著全部賣光，但也先不要急著買新的。</p>`;
       // 3 買：每個順風產業挑最好的一檔，自然分散
       const one = T.map(t => picksOf(t.t).filter(h => h[3] >= BUY && h[9] >= 30)[0]).filter(Boolean).slice(0, 8), more = 10 - H.length, m = scanMsg();
@@ -530,28 +604,49 @@ body.dark #udx{--bg:#1d1d1f;--card:#29292c;--ink:#f1f1f3;--mut:#b0b0b8;--mut2:#7
   /* ---------- 資金流向 ---------- */
   function paintFlow() {
     const F = S.flow; if (!F) { body.innerHTML = `<div class="card"><p class="mut">${S.flowErr ? '讀不到資金資料（' + esc(S.flowErr) + '），稍後重新整理。' : '正在整理法人資金，第一次約需 20 秒…'}</p></div>`; if (!S.flowErr) loadFlow().catch(() => {}); return; }
-    autoScan(); const keep = body.scrollTop, I = tails().sort(byBest), O = F.themes.filter(t => t.w === 'head' && t.big).sort((a, b) => a.rk - b.rk), nw = I.filter(t => t.pw && t.pw !== 'tail'), gone = F.themes.filter(t => t.pw === 'tail' && t.w !== 'tail'), m = scanMsg(), mine = new Map(mineList());
-    if (!S.theme || !F.themes.some(t => t.t === S.theme)) S.theme = (I[0] || F.themes[0]).t;
-    const t = F.themes.find(x => x.t === S.theme), M = TH[t.t].filter(c => F.stk[c]).map(c => ({ c, k: F.stk[c], w: wind(c), o: S.data[c] && S.data[c].f ? S.data[c].f.s : (st.last[c] && String(st.last[c][0]) === String(today()) ? st.last[c][2] : undefined) })).sort((a, b) => (b.k[6] * b.k[7]) - (a.k[6] * a.k[7]));
-    const ORD = { tail: 0, side: 1, head: 2 }, all = [...F.themes].sort((a, b) => ORD[a.w] - ORD[b.w] || (b.rk || 0) - (a.rk || 0)), nm = a => a.map(x => x.t).join('、');
-    const tell = { tail: '14 年回測裡，這種產業之後 20 天平均多 0.9%，14 年有 11 年較好。', side: '回測裡，這種產業之後的表現跟平均差不多。', head: '14 年回測裡，逆風產業每一年的平均表現都比較差，先避開。' };
-    const code = h => `<button class="pick" data-code="${h[0]}">${h[0]} ${esc(h[1])}　<b>${h[3]} 分</b></button>`;
-    const cardT = x => { const f = fundOf(x.t), P = picksOf(x.t), a = P.filter(h => h[3] >= BUY), b = P.filter(h => h[3] === 6), w = TH[x.t].filter(c => mine.has(c)), k = TH[x.t].filter(c => scoreOf(c) !== undefined).length;
-      return `<div class="card"><p class="q"><button data-theme="${x.t}" style="font-weight:700;font-size:18px;text-decoration:underline;text-underline-offset:3px">${x.t}</button>　${x.pw && x.pw !== 'tail' ? chip('這週新加入', 'br') + ' ' : ''}${f ? chip(FUND[f.k][0], FUND[f.k][1]) : ''}</p>
-<dl class="out" style="margin:8px 0"><dt>股價：近半年平均</dt><dd class="${cls(x.ab)}">${sg(x.ab)}</dd><dt>強弱排名</dt><dd>第 ${x.no} 名，共 ${x.of} 個</dd><dt>法人近 20 日</dt><dd class="${cls(x.n20)}">${yi(x.n20)}</dd><dt>營收在加速的公司</dt><dd>${f ? `${f.acc} / ${f.n} 檔` : '—'}</dd><dt>營收年增（中間那一檔）</dt><dd class="${f ? cls(f.med) : ''}">${f ? sg(Math.round(f.med)) : '—'}</dd></dl>
-<p class="sm mut">${a.length ? '符合買進條件' : k ? '目前沒有 7 分以上的' : '還沒打分數'}</p>${a.length ? `<div class="tip3">${a.slice(0, 5).map(code).join('')}</div>` : ''}${b.length ? `<p class="sm mut">只差一項，可以放進觀察</p><div class="tip3">${b.slice(0, 4).map(code).join('')}</div>` : ''}${w.length ? `<p class="sm">你的清單裡有：${w.map(c => `${c} ${esc(nameOf(c))}`).join('、')}</p>` : ''}</div>`; };
-    body.innerHTML = `<div class="hd"><h1>${I.length ? `現在有 ${I.length} 個順風產業` : '現在沒有順風的產業'}</h1><span class="mut sm">到 ${F.d.slice(5).replace('-', '/')} 收盤</span></div>
-<p style="margin-bottom:4px">${I.length ? `<b>怎麼用：</b>先看標「營收領先」的產業，點裡面 7 分以上的股票，再決定買多少。` : '先不要急著買新的，只處理該賣的。過去 14 年，這種情況幾乎都出現在大跌的谷底附近，所以也不用急著全部賣光。'}</p>
+    autoScan(); const keep = body.scrollTop, I = tails().sort(byBest), O = F.themes.filter(t => t.w === 'head' && t.big).sort((a, b) => a.rk - b.rk), gone = F.themes.filter(t => t.pw === 'tail' && t.w !== 'tail'), m = scanMsg(), mine = new Map(mineList());
+    if (S.theme && !F.themes.some(t => t.t === S.theme)) S.theme = null;
+    if (S.theme) { paintTheme(F, F.themes.find(x => x.t === S.theme)); body.scrollTop = keep; return; }
+    const ORD = { tail: 0, side: 1, head: 2 }, all = [...F.themes].sort((a, b) => ORD[a.w] - ORD[b.w] || (b.rk || 0) - (a.rk || 0));
+    // 外層只看產業：名稱、一句理由、檔數。個股全部收進產業裡
+    const cardT = x => { const f = fundOf(x.t), n7 = picksOf(x.t).filter(h => h[3] >= BUY).length, w = TH[x.t].filter(c => mine.has(c)).length;
+      return `<button class="card tc" data-theme="${x.t}"><span class="tt">${x.t}<span aria-hidden="true">›</span></span><span class="rs">近半年平均 ${sg(x.ab)}，強弱第 ${x.no} 名；法人近 20 日${x.n20 >= 0 ? '買超' : '賣超'} ${Math.abs(Math.round(x.n20)).toLocaleString('zh-TW')} 億。</span><span class="ft">${TH[x.t].length} 檔${n7 ? `，${n7} 檔 7 分以上` : ''}${w ? `，你的清單有 ${w} 檔` : ''}${f && f.k === 'good' ? ' ' + chip(FUND.good[0], 'up') : ''}${x.pw && x.pw !== 'tail' ? ' ' + chip('這週新加入', 'br') : ''}</span></button>`; };
+    body.innerHTML = `<div class="hd"><h1>${I.length ? `現在有 ${I.length} 個順風產業` : '現在沒有順風的產業'}</h1><span class="mut sm">到 ${md(F.d)} 收盤</span></div>
+<p style="margin-bottom:4px">${I.length ? '<b>怎麼用：</b>點一個產業，就會看到裡面每一檔的本益比、PEG 和股價隱含的成長。先從標「營收領先」的開始。' : '先不要急著買新的，只處理該賣的。過去 14 年，這種情況幾乎都出現在大跌的谷底附近，所以也不用急著全部賣光。'}</p>
 <p class="mut" style="margin-bottom:10px">${envLine(F)}。${gone.length ? `這週退出順風：${gone.map(t => t.t).join('、')}。` : ''}${m}${m && !S.scan ? '　<button class="ghost sm" data-scantail>現在打分數</button>' : ''}</p>
-<div class="tg">${I.map(cardT).join('')}</div>
-<div class="card" style="margin:12px 0"><h2>先避開的 ${O.length} 個逆風產業</h2><div class="tip3">${O.map(t => `<button class="pick" data-theme="${t.t}">${t.t}　<b class="dn">${t.s === 'out' ? '法人在賣' : '弱勢'}</b></button>`).join('')}</div><p class="sm mut">過去 14 年，逆風產業每一年的平均表現都比較差。手上有的先看分數，還沒買的不要急著撿便宜。</p></div>
-<span id="udx-td"></span><div class="row r5"><div class="card"><h2>48 個產業的位置　<span class="mut" style="font-weight:400">越右邊近半年越強；越下面法人賣越多。圓越大成交越多，點圓看成分股</span></h2>${quad(F, S.theme)}<p class="sm mut" style="margin-top:6px">「法人」是外資加投信。成交金額太小的產業不顯示在圖上，下方表格有全部。</p></div>
-<div class="card"><h2 style="font-size:18px">${t.t}　${wTag(t)}</h2><p>${whyWind(t)}${tell[t.w]}</p><p class="sm mut">近 5 日 ${yi(t.n5)}，近 20 日 ${yi(t.n20)}；20 日漲跌比大盤 ${t.r20 > 0 ? '+' : ''}${t.r20}%。${t.top > 0.6 && M.length > 1 ? `成交有 ${Math.round(t.top * 100)}% 集中在一檔，其他成分股不一定跟著動。` : ''}</p><div class="tw" style="max-height:330px;overflow:auto"><table><thead><tr><th>股票</th><th>現價</th><th>20 日漲跌</th><th>法人買超比</th><th class="l">狀態</th><th>分數</th></tr></thead><tbody>${M.map(m => `<tr class="go" data-code="${m.c}"><td><b>${m.c} ${esc(m.k[8])}</b></td><td class="${cls(m.k[1])}">${price(m.k[0])}</td><td class="${cls(m.k[3])}">${m.k[3] == null ? '—' : pct(m.k[3] / 100)}</td><td class="${cls(m.k[6])}">${m.k[6] > 0 ? '+' : ''}${m.k[6]}%</td><td class="l"><span class="sm mut">${m.k[4] ? '月線上' : '月線下'}</span></td><td><b>${m.o == null ? '—' : m.o}</b></td></tr>`).join('')}</tbody></table></div><p style="margin-top:10px">${S.busyT ? `<span class="mut">計算中 ${S.busyT}…</span>` : `<button class="ghost" data-score>算這 ${M.length} 檔的分數</button>`}</p></div></div>
-<div class="card"><h2>全部產業</h2><div class="tw"><table><thead><tr><th>產業</th><th class="l">順逆風</th><th>近半年比其他產業</th><th class="l">法人動向</th><th>近 5 日法人</th><th>近 20 日法人</th><th>20 日買超占成交</th><th class="l">20 日累計</th><th>20 日比大盤</th><th>在月線上</th><th>占大盤成交</th></tr></thead><tbody>${all.map(x => `<tr class="go${x.t === S.theme ? ' cur' : ''}" data-theme="${x.t}"><td><b>${x.t}</b></td><td class="l">${wTag(x)}</td><td class="${cls(x.rs)}">${sg(x.rs)}</td><td class="l">${stTag(x.s)}</td><td class="${cls(x.n5)}">${yi(x.n5)}</td><td class="${cls(x.n20)}">${yi(x.n20)}</td><td class="${cls(x.a20)}">${x.a20 > 0 ? '+' : ''}${x.a20}%</td><td class="l">${spark(x.line, 90, 22)}</td><td class="${cls(x.r20)}">${x.r20 > 0 ? '+' : ''}${x.r20}%</td><td>${x.br}%</td><td>${x.sh}%</td></tr>`).join('')}</tbody></table></div><p class="sm mut" style="margin-top:8px">產業由 415 檔股票組成，涵蓋約九成成交金額，並用 150 天股價連動性檢查過。資料來自證交所與櫃買中心。</p></div>`;
+<div class="tg" style="margin-bottom:12px">${I.map(cardT).join('')}</div>
+${fold('avoid', `先避開的 ${O.length} 個逆風產業`, `<div class="card"><div class="tip3">${O.map(t => `<button class="pick" data-theme="${t.t}">${t.t}　<b class="dn">${t.s === 'out' ? '法人在賣' : '弱勢'}</b></button>`).join('')}</div><p class="sm mut">過去 14 年，逆風產業每一年的平均表現都比較差。手上有的先看分數，還沒買的先不要急。</p></div>`)}
+${fold('map', '48 個產業的位置圖', `<div class="card"><p class="mut">越右邊近半年越強；越下面法人賣越多。圓越大成交越多，點圓就進到那個產業。</p>${quad(F, null)}<p class="sm mut" style="margin-top:6px">「法人」是外資加投信。成交金額太小的產業不顯示在圖上，全部產業的表格裡都有。</p></div>`)}
+${fold('all', '全部 48 個產業', `<div class="card"><div class="tw"><table><thead><tr><th>產業</th><th class="l">順逆風</th><th>近半年比其他產業</th><th class="l">法人動向</th><th>近 5 日法人</th><th>近 20 日法人</th><th>20 日買超占成交</th><th class="l">20 日累計</th><th>20 日比大盤</th><th>在月線上</th><th>占大盤成交</th></tr></thead><tbody>${all.map(x => `<tr class="go" data-theme="${x.t}"><td><b>${x.t}</b></td><td class="l">${wTag(x)}</td><td class="${cls(x.rs)}">${sg(x.rs)}</td><td class="l">${stTag(x.s)}</td><td class="${cls(x.n5)}">${yi(x.n5)}</td><td class="${cls(x.n20)}">${yi(x.n20)}</td><td class="${cls(x.a20)}">${x.a20 > 0 ? '+' : ''}${x.a20}%</td><td class="l">${spark(x.line, 90, 22)}</td><td class="${cls(x.r20)}">${x.r20 > 0 ? '+' : ''}${x.r20}%</td><td>${x.br}%</td><td>${x.sh}%</td></tr>`).join('')}</tbody></table></div><p class="sm mut" style="margin-top:8px">產業由 415 檔股票組成，涵蓋約九成成交金額，並用 150 天股價連動性檢查過。資料來自證交所與櫃買中心。</p></div>`, '沒有順風的也可以點進去看估值')}`;
     body.scrollTop = keep;
   }
+  // 進到某個產業：個股估值
+  const COLS = [['gap', '隱含比法人預估'], ['pe', '本益比'], ['peg', 'PEG'], ['g', '隱含成長'], ['gr', '法人成長'], ['d2', '預估日期']];
+  function paintTheme(F, t) {
+    loadVal(t.t); const f = fundOf(t.t), Y = baseY(), mine = new Set(mineList().map(m => m[0])), yy = `${Y + 1} 本益比`, FM = firmDB();
+    const tell = { tail: '14 年回測裡，這種產業之後 20 天平均多 0.9%，14 年有 11 年較好。', side: '回測裡，這種產業之後的表現跟平均差不多。', head: '14 年回測裡，逆風產業每一年的平均表現都比較差，先避開。' };
+    const M = TH[t.t].filter(c => F.stk[c]).map(c => ({ c, k: F.stk[c], o: scoreOf(c) })).sort((a, b) => (b.k[6] * b.k[7]) - (a.k[6] * a.k[7]));
+    const { k: sk, up } = S.sort, R = TH[t.t].map(c => { const [p, d] = closeOf(c), v = st.val[c] && st.val[c].day === today() ? st.val[c] : null; return Object.assign(valOf(p, v), { c, d, v, bad: S.vfail[c], s: scoreOf(c) }); });
+    R.sort((a, b) => { const x = a[sk] == null ? null : +a[sk], y = b[sk] == null ? null : +b[sk]; return x == null && y == null ? (b.pe != null) - (a.pe != null) || a.c - b.c : x == null ? 1 : y == null ? -1 : up ? x - y : y - x; });
+    const wait = r => !r.v && !r.bad, no = (r, k) => `<span class="na" ${r.no && r.no[k] ? `data-t="${esc(r.no[k])}"` : ''}>${wait(r) ? '讀取中' : r.bad ? '讀取失敗' : '無法計算'}</span>`, bt = v => v == null ? '—' : (v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(1) + '%';
+    const row = r => { const z = firmsOf(FM[r.c], r.v), why = r.no ? [...new Set(['pe', 'g', 'peg'].map(k => r.no[k]).filter(Boolean))].join('；') : r.bad ? `讀取失敗（${esc(r.bad)}）` : '', sub = [r.s != null ? `${r.s} 分` : '', mine.has(r.c) ? '在你的清單' : ''].filter(Boolean).join('　');
+      return `<tr class="go" data-code="${r.c}"><td class="nm"><b>${r.c} ${esc(nameOf(r.c))}</b>${sub ? `<br><span class="sm mut">${sub}</span>` : ''}</td><td data-l="收盤價">${price(r.p)}<span class="sm mut"> ${r.d ? md(r.d) : ''}</span></td><td data-l="${yy}">${r.pe == null ? no(r, 'pe') : `<b>${r.pe.toFixed(1)}</b> 倍`}</td><td data-l="PEG">${r.peg == null ? no(r, 'peg') : r.peg.toFixed(2)}</td><td data-l="隱含成長">${r.g == null ? no(r, 'g') : `${r.hot ? '<span role="img" aria-label="隱含成長不低於法人預估" data-t="股價隱含的成長，不低於法人預估的成長">🟡</span> ' : ''}<b>${bt(r.g)}</b>`}</td><td data-l="法人成長">${r.gr == null ? no(r, 'gr') : bt(r.gr)}${r.low ? ` <span class="tag" data-t="${Y} 年獲利基期低，成長率和 PEG 會被放大">基期低</span>` : ''}</td><td data-l="預估日期">${r.d2 ? `${r.d1 !== r.d2 ? md(r.d1) + '–' : ''}${md(r.d2)}${z ? `　${z.ok ? '' : '至少 '}${z.n} 家` : ''}${r.old ? ' <span class="tag br" data-t="最近一筆預估超過 6 個月，參考性低">舊</span>' : ''}` : '—'}</td>${why ? `<td class="y">${why}</td>` : '<td class="y"></td>'}</tr>`; };
+    const left = R.filter(wait).length, bad = R.filter(r => r.bad).length, hot = R.filter(r => r.hot).length, can = R.filter(r => r.gap != null).length, th = (k, l) => `<th${sk === k ? ` aria-sort="${up ? 'ascending' : 'descending'}"` : ''}><button data-sort="${k}">${l}${sk === k ? (up ? ' ▲' : ' ▼') : ''}</button></th>`;
+    const P = picksOf(t.t), pk = a => `<div class="tip3">${a.map(h => `<button class="pick" data-code="${h[0]}">${h[0]} ${esc(h[1])}　<b>${h[3]} 分</b></button>`).join('')}</div>`, p7 = P.filter(h => h[3] >= BUY), p6 = P.filter(h => h[3] === 6);
+    body.innerHTML = `<p style="margin-bottom:8px"><button class="ghost" data-back>← 回所有產業</button></p><div class="hd"><h1>${t.t}</h1>${wTag(t)}${f ? chip(FUND[f.k][0], FUND[f.k][1]) : ''}<span class="mut sm">${TH[t.t].length} 檔，到 ${md(F.d)} 收盤</span></div>
+<p style="margin-bottom:10px">${whyWind(t)}</p>
+<div class="card" style="margin-bottom:12px"><h2 style="font-size:16px">個股估值　<span class="mut" style="font-weight:400;font-size:14px">${left ? `讀取中，還剩 ${left} 檔` : can ? `算得出來的 ${can} 檔裡，${hot} 檔是 🟡` : '這個產業目前沒有可以計算的預估'}</span></h2>
+<p><b>怎麼看：</b>隱含成長是用現在的股價反推，未來 5 年每年要成長多少才撐得起這個價。🟡 表示它不低於法人預估的成長，也就是股價已經先反映了這些期待，要多查證。</p>
+<p class="sm mut">${sk === 'gap' ? '現在把隱含成長比法人預估低最多的排在前面，' : ''}點欄位名稱可以換排序，點股票看單檔判斷。</p>
+<div class="so"><span class="mut sm">排序</span>${COLS.map(([k, l]) => `<button class="pick sm" data-sort="${k}" aria-pressed="${sk === k}">${k === 'pe' ? yy : l}${sk === k ? (up ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div>
+<div class="tw"><table class="vt"><thead><tr><th>股票</th><th>收盤價</th>${th('pe', yy)}${th('peg', 'PEG')}${th('g', '隱含成長')}${th('gr', '法人成長')}${th('d2', '預估日期')}<th class="l">算不出來的原因</th></tr></thead><tbody>${R.map(row).join('')}</tbody></table></div>
+${bad ? `<p style="margin-top:8px"><button class="ghost" data-reval>重新讀取失敗的 ${bad} 檔</button></p>` : ''}
+${fold('how', '這些數字怎麼算', `<ul><li><b>${yy}</b>：收盤價 ÷ 法人預估的 ${Y + 1} 年每股盈餘。</li><li><b>PEG</b>：${yy} ÷ 法人預估的 ${Y}→${Y + 1} 獲利成長率。</li><li><b>隱含成長</b>：以 ${Y} 年預估每股盈餘為起點，前 5 年每年成長 g，第 6～10 年 5%，之後每年 2%，折現率 10%，反推讓現值等於股價的 g。</li><li><b>法人成長</b>只看一年，隱含成長是 5 年平均，兩個期間不同，只能粗略對照。航運、鋼鐵這類獲利大起大落的產業，參考性更低。</li><li><b>預估</b>取最近一次更新往前 7 天內的平均；超過 6 個月標「舊」。這份資料只給平均、沒附家數，在優分析開過「法人預估」頁看到那一檔後，家數才會補上。</li><li>估值不計入分數，也不是買賣建議。</li></ul>`)}</div>
+${fold('chip', '分數和籌碼', `<div class="card">${p7.length ? `<p class="sm mut">符合買進條件</p>${pk(p7)}` : ''}${p6.length ? `<p class="sm mut">只差一項，可以放進觀察</p>${pk(p6)}` : ''}<div class="tw"><table><thead><tr><th>股票</th><th>現價</th><th>20 日漲跌</th><th>法人買超比</th><th class="l">狀態</th><th>分數</th></tr></thead><tbody>${M.map(m => `<tr class="go" data-code="${m.c}"><td><b>${m.c} ${esc(m.k[8])}</b></td><td class="${cls(m.k[1])}">${price(m.k[0])}</td><td class="${cls(m.k[3])}">${m.k[3] == null ? '—' : pct(m.k[3] / 100)}</td><td class="${cls(m.k[6])}">${m.k[6] > 0 ? '+' : ''}${m.k[6]}%</td><td class="l"><span class="sm mut">${m.k[4] ? '月線上' : '月線下'}</span></td><td><b>${m.o == null ? '—' : m.o}</b></td></tr>`).join('')}</tbody></table></div><p style="margin-top:10px">${S.busyT ? `<span class="mut">計算中 ${S.busyT}…</span>` : `<button class="ghost" data-score>算這 ${M.length} 檔的分數</button>`}</p></div>`, p7.length ? `${p7.length} 檔 7 分以上` : '')}
+${fold('ind', '產業的法人、營收數字', `<div class="card"><dl class="out" style="margin:0 0 8px;max-width:440px"><dt>股價：近半年平均</dt><dd class="${cls(t.ab)}">${sg(t.ab)}</dd><dt>強弱排名</dt><dd>${t.no ? `第 ${t.no} 名，共 ${t.of} 個` : '成交太小，不排名'}</dd><dt>法人近 5 日</dt><dd class="${cls(t.n5)}">${yi(t.n5)}</dd><dt>法人近 20 日</dt><dd class="${cls(t.n20)}">${yi(t.n20)}</dd><dt>20 日漲跌比大盤</dt><dd class="${cls(t.r20)}">${t.r20 > 0 ? '+' : ''}${t.r20}%</dd><dt>營收在加速的公司</dt><dd>${f ? `${f.acc} / ${f.n} 檔` : '—'}</dd><dt>營收年增（中間那一檔）</dt><dd class="${f ? cls(f.med) : ''}">${f ? sg(Math.round(f.med)) : '—'}</dd></dl><p class="sm mut">${tell[t.w]}${t.top > 0.6 && M.length > 1 ? `成交有 ${Math.round(t.top * 100)}% 集中在一檔，其他成分股不一定跟著動。` : ''}</p></div>`)}`;
+  }
   async function scoreTheme() {
-    if (S.busyT) return; const L = TH[S.theme].filter(c => !(S.data[c] && S.data[c].f)); let i = 0;
+    if (S.busyT || !S.theme) return; const L = TH[S.theme].filter(c => !(S.data[c] && S.data[c].f)); let i = 0;
     for (const c of L) { S.busyT = `${++i}/${L.length}`; if (S.open && S.tab === 'flow') paintFlow(); try { await core(c); } catch (e) { if (e.status === 403 || e.status === 429) break; } await wait(250); }
     S.busyT = null; if (S.open && S.tab === 'flow') paintFlow();
   }
@@ -591,10 +686,10 @@ ${s == null ? '' : `<p style="margin-top:12px">過去同樣 ${s} 分的股票，
 <details ${st.why ? 'open' : ''} data-keep><summary>為什麼是 ${s == null ? '—' : s} 分</summary><div class="row r2" style="grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr)">
 <div class="card"><h2>8 項條件　<span class="mut" style="font-weight:400">左邊看公司，右邊看股價；點任一項看原始圖表</span></h2><div class="cg">${[0, 4, 1, 5, 2, 6, 3, 7].map(i => { const k = cs[i]; return `<button class="c" data-go="${k.to}"><span class="dot ${k.ok ? 'y' : 'n'}" aria-label="${k.ok ? '符合' : '不符合'}">${k.ok ? '✓' : '✕'}</span><span><span class="t">${k.n}</span><br><span class="s">${k.v}${k.ok ? '' : `<br>${k.need}`}</span></span>${spark(k.sp)}</button>`; }).join('')}</div></div>
 <div class="card">${s == null ? '' : `<h2>各分數後 3 個月，比全體多或少</h2>${bucketChart(s)}`}<h2 style="margin-top:12px">法人預估獲利</h2>${!o.x ? '<p class="mut">讀取中…</p>' : rv.list.length ? `<p class="${cls(rc)}"><b>${rc == null ? '近 3 個月沒有可比的預估' : rc > 0.01 ? `上修 ${pct(rc, 1)}` : rc < -0.01 ? `下修 ${pct(rc, 1)}` : '大致持平'}</b></p><table><thead><tr><th>年度</th><th>約 3 個月前</th><th>現在</th><th>本益比</th></tr></thead><tbody>${rv.list.map(r => `<tr><td>${r.fy}</td><td>${f1(r.old, 2)}</td><td><b>${f1(r.now, 2)}</b></td><td>${r.now > 0 ? (p / r.now).toFixed(1) : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">沒有法人預估，等於少一層外部檢查。</p>'}</div></div></details>
-<div class="row r3"><div class="card"><h2>這檔過去 5 年照規則做會怎樣</h2><p class="sm mut"><span class="key" style="background:var(--holdbg);outline:1px solid var(--up)"></span>規則持有期間　<span class="up">▲</span> 買進　<span class="dn">▼</span> 賣出　下方長條是每月分數</p>${histChart(H, 620)}
-<p class="sm" style="margin-top:6px">${done.length ? `2011 年起完成 ${done.length} 次進出，${win} 次獲利，平均每次 ${pct(avg(done.map(z => z.b.p / z.a.p - 1)), 1)}（未扣成本）。` : '2011 年起沒有完成過一次進出。'}${H.open ? `目前規則持有中，${ym(H.open.a.i).slice(0, 4)}/${ym(H.open.a.i).slice(4)} 於 ${price(H.open.a.p)} 觸發。` : '目前規則是空手。'}</p></div>
-<div class="card" id="udx-guide"></div></div>
-<div class="card"><h2>想再查證，照問題找圖表</h2>${LINKS.map(([q, a]) => `<div class="lk"><span>${q}</span>${a.map(l => `<button class="ghost sm" data-go="${l[1]}">${l[0]}</button>`).join('')}</div>`).join('')}<p class="sm mut">只供參考，不影響分數：本益比${f.peV ? ` ${f1(f.peV)} 倍` : ''}${f.pe == null ? '，歷史資料不足' : `，高於自己 5 年來 ${Math.round(f.pe * 100)}% 的時間`}。回測裡「本益比便宜」對後續報酬沒有預測力，所以便宜不是買進理由。</p></div>`;
+<div class="card" id="udx-guide" style="margin-bottom:12px"></div>
+${fold('hist', '這檔過去 5 年照規則做會怎樣', `<div class="card"><p class="sm mut"><span class="key" style="background:var(--holdbg);outline:1px solid var(--up)"></span>規則持有期間　<span class="up">▲</span> 買進　<span class="dn">▼</span> 賣出　下方長條是每月分數</p>${histChart(H, 620)}
+<p class="sm" style="margin-top:6px">${done.length ? `2011 年起完成 ${done.length} 次進出，${win} 次獲利，平均每次 ${pct(avg(done.map(z => z.b.p / z.a.p - 1)), 1)}（未扣成本）。` : '2011 年起沒有完成過一次進出。'}${H.open ? `目前規則持有中，${ym(H.open.a.i).slice(0, 4)}/${ym(H.open.a.i).slice(4)} 於 ${price(H.open.a.p)} 觸發。` : '目前規則是空手。'}</p></div>`)}
+${fold('links', '想再查證，照問題找圖表', `<div class="card">${LINKS.map(([q, a]) => `<div class="lk"><span>${q}</span>${a.map(l => `<button class="ghost sm" data-go="${l[1]}">${l[0]}</button>`).join('')}</div>`).join('')}<p class="sm mut">只供參考，不影響分數：本益比${f.peV ? ` ${f1(f.peV)} 倍` : ''}${f.pe == null ? '，歷史資料不足' : `，高於自己 5 年來 ${Math.round(f.pe * 100)}% 的時間`}。回測裡「本益比便宜」對後續報酬沒有預測力，所以便宜不是買進理由。</p></div>`)}`;
     paintSize(); paintGuide(); body.scrollTop = keep;
   }
   function paintGuide() {
@@ -661,7 +756,7 @@ ${s == null ? '' : `<p style="margin-top:12px">過去同樣 ${s} 分的股票，
     const tbl = a => `<div class="tw"><table><thead><tr><th>股票</th><th class="l">產業</th><th class="l">順逆風</th><th>分數</th><th class="l">8 項條件</th><th>現價</th><th>近 3 月營收年增</th><th>毛利率年增</th><th>距一年高點</th><th>市值（億）</th></tr></thead><tbody>${a.map(h => `<tr class="go" data-code="${esc(h[0])}"><td><b>${esc(h[0])} ${esc(h[1])}</b></td><td class="l mut">${T_OF[h[0]] || esc(String(h[2] || '').split('、')[0])}</td><td class="l">${windTag(h[0]) || '—'}</td><td><b>${h[3]}</b></td><td class="l">${dots({ s: h[3], parts: [...h[4]].map(Number) })}</td><td>${price(h[5])}</td><td class="${cls(h[6])}">${pct(h[6])}</td><td class="${cls(h[7])}">${h[7] == null ? '—' : (h[7] > 0 ? '+' : '−') + Math.abs(h[7]).toFixed(1)}</td><td>${pct(h[8])}</td><td>${h[9] ? money(h[9]) : '—'}${h[9] && h[9] < 30 ? '（小）' : ''}</td></tr>`).join('')}</tbody></table></div>`;
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><p class="vd">${q ? `已檢查 ${q.done} 檔，${B0.length} 檔符合買進條件，${TW.length} 檔順風` : '從全市場找符合買進條件的股票'}</p><p class="mut">先用月營收年增超過 20% 且正在加速，篩出${P ? ` ${P.list.length} 檔` : '候選'}，再逐檔算 8 項條件。順風產業、創高的股票先算，所以先掃的命中率較高。</p>
 <p style="display:flex;gap:10px;align-items:center;margin-top:10px">${run ? '<button class="ghost" data-stop>停止</button>' : `<button class="pri" data-scan ${q && P && q.done >= P.list.length ? 'disabled' : ''}>${q && q.done ? '再掃 100 檔' : '開始掃描 100 檔'}</button>`}<span class="mut sm">${run ? '掃描中，可以先切到其他分頁' : '100 檔約需 1 分鐘，結果保留到今天結束'}</span></p>${S.scanErr ? `<p class="dn">${esc(S.scanErr)}</p>` : ''}</div>
-${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7 分以上，而且順風</h2>${tbl(TW)}<p class="sm mut" style="margin-top:8px">順風代表所屬產業近半年強弱排前 30%、自己也在漲，而且法人沒有持續賣。它是提示，不影響分數。</p></div>` : ''}${B.length ? `<div class="card" style="margin-bottom:12px"><h2>7 分以上，但沒有順風</h2>${tbl(B)}<p class="sm mut" style="margin-top:8px">這是候選名單，不是買進順序。單檔 3 個月上漲機率約五成，要靠分散到 10 檔以上、並在掉到 4 分時賣出。</p></div>` : ''}${W.length ? `<div class="card"><h2>只差一項（6 分）</h2>${tbl(W)}</div>` : ''}`;
+${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7 分以上，而且順風</h2>${tbl(TW)}<p class="sm mut" style="margin-top:8px">順風代表所屬產業近半年強弱排前 30%、自己也在漲，而且法人沒有持續賣。它是提示，不影響分數。</p></div>` : ''}${B.length ? fold('find7', '7 分以上，但沒有順風', `<div class="card">${tbl(B)}<p class="sm mut" style="margin-top:8px">這是候選名單，不是買進順序。單檔 3 個月上漲機率約五成，要靠分散到 10 檔以上、並在掉到 4 分時賣出。</p></div>`, `${B.length} 檔`, !TW.length) : ''}${W.length ? fold('find6', '只差一項（6 分）', `<div class="card">${tbl(W)}</div>`, `${W.length} 檔`) : ''}`;
   }
 
   /* ---------- 規則驗證 ---------- */
@@ -670,12 +765,12 @@ ${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7
     Object.values(st.log).forEach(m => Object.entries(m).forEach(([c, [d, p, s]]) => { const l = st.last[c]; if (!l || dn(l[0]) - dn(d) < 20) return; G[s >= BUY ? '7 分以上' : s > SELL ? '5～6 分' : '4 分以下'].push(l[1] / p - 1); }));
     const has = Object.values(G).some(a => a.length), cnt = Object.values(st.log).reduce((a, m) => a + Object.keys(m).length, 0);
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><p class="vd">照規則年化 14.5%，全部持有年化 7.0%</p><p>7 分買、掉到 4 分賣，每月底檢查一次。用 169 檔沒參與挑選規則的股票，測 2011 年到 2026 年 11 月，已扣每邊 0.3% 成本。</p><p class="sm mut"><span class="key" style="background:var(--brand)"></span>照規則<span class="key" style="background:var(--mut2)"></span>全部持有</p>${yearChart()}<p class="sm">16 年有 12 年賺錢；最大回落 −30%。2015、2018、2025 年輸給全部持有，所以一年不如預期是正常的，不代表規則失效。</p></div>
-<div class="row r3"><div class="card"><h2>分數越高，後續報酬越好</h2><div class="tw"><table><thead><tr><th>分數</th><th>3 個月平均</th><th>比全體</th><th>上漲機率</th><th>跌逾 20%</th></tr></thead><tbody>${BT.ex.map((v, s) => `<tr><td>${s}</td><td>${BT.av[s] > 0 ? '+' : ''}${BT.av[s]}%</td><td class="${cls(v)}">${v > 0 ? '+' : ''}${v}</td><td>${BT.up[s]}%</td><td>${BT.dn[s]}%</td></tr>`).join('')}</tbody></table></div></div>
-<div class="card"><h2>要買幾檔才不靠運氣</h2><div class="tw"><table><thead><tr><th>同時持有</th><th>年化中位數</th><th>較差的一成</th><th>贏過全部持有</th><th>最大回落</th></tr></thead><tbody><tr><td>3 檔</td><td>9.8%</td><td>2.5%</td><td>71%</td><td>−52%</td></tr><tr><td>5 檔</td><td>10.5%</td><td>5.5%</td><td>82%</td><td>−40%</td></tr><tr><td>10 檔</td><td>10.8%</td><td>8.1%</td><td>96%</td><td>−33%</td></tr><tr><td>15 檔</td><td>11.9%</td><td>10.1%</td><td>100%</td><td>−29%</td></tr></tbody></table></div><p class="sm mut" style="margin-top:8px">從符合條件的股票中隨機挑選，各模擬 300 次。</p>
-<h2 style="margin-top:14px">測過沒用，所以沒放進分數</h2><p class="sm">本益比在自己 5 年低檔、高檔，都沒有預測力。過去一年已漲超過一倍的，也沒有比較好。</p></div></div>
-<div class="row r3"><div class="card"><h2>你的實際紀錄</h2>${has ? `<table><thead><tr><th>當時分數</th><th>筆數</th><th>至今平均</th><th>上漲比例</th></tr></thead><tbody>${Object.entries(G).map(([k, a]) => `<tr><td>${k}</td><td>${a.length}</td><td class="${cls(avg(a))}">${pct(avg(a), 1)}</td><td>${a.length ? Math.round(a.filter(v => v > 0).length / a.length * 100) + '%' : '—'}</td></tr>`).join('')}</tbody></table>` : `<p>已自動記下 ${cnt} 筆當月分數與股價。滿 20 天後再看過同一檔，這裡就會開始比較高分組和低分組的實際表現。</p>`}<p class="sm mut" style="margin-top:8px">高分組若連續半年輸給低分組，就該停用這套規則重新檢討。</p></div>
-<div class="card"><h2>順風、逆風的依據</h2><p>用 48 個產業、2013 到 2026 年測試，看之後 20 個交易日比全部產業平均多或少。</p><table><thead><tr><th>產業</th><th>多或少</th><th>表現較好的年數</th></tr></thead><tbody><tr><td><b>順風</b>：近半年前 30%、自己在漲、法人沒持續賣</td><td class="up">+0.87%</td><td>11 / 14</td></tr><tr><td>普通</td><td>+0.10%</td><td>8 / 14</td></tr><tr><td><b>逆風</b>：法人持續賣，或近半年後 30%</td><td class="dn">−0.54%</td><td>0 / 14</td></tr></tbody></table><p class="sm mut" style="margin-top:8px">順風的定義是看過結果才選的，產業名單也是用現在的股票分的，所以順風的數字會偏樂觀，只當提示、不計分。單看「法人持續買」只多 0.31%，沒有達到事先訂好的標準。也測過「多數產業在跌時減少投入」，14 年下來報酬反而更低，所以不會因為大盤弱就叫你全部賣掉。「營收領先」是跟其他產業比，屬於輔助資訊，沒有單獨回測過。</p></div>
-<div class="card"><h2>這套規則的限制</h2><ul><li>樣本是現在還在上市櫃的股票，已下市的沒算到，實際報酬會比回測低。</li><li>股價未還原股利，兩邊都少算；單月漲跌異常大的筆數已剔除。</li><li>每月檢查一次，沒有測盤中停損。停損價是你自己的風險上限，不是回測出來的。</li><li>過去有效不保證未來有效。這是規則的計算結果，不是投資建議。</li></ul></div></div>`;
+${fold('p1', '分數越高，後續報酬越好', `<div class="card"><div class="tw"><table><thead><tr><th>分數</th><th>3 個月平均</th><th>比全體</th><th>上漲機率</th><th>跌逾 20%</th></tr></thead><tbody>${BT.ex.map((v, s) => `<tr><td>${s}</td><td>${BT.av[s] > 0 ? '+' : ''}${BT.av[s]}%</td><td class="${cls(v)}">${v > 0 ? '+' : ''}${v}</td><td>${BT.up[s]}%</td><td>${BT.dn[s]}%</td></tr>`).join('')}</tbody></table></div></div>`)}
+${fold('p2', '要買幾檔才不靠運氣', `<div class="card"><div class="tw"><table><thead><tr><th>同時持有</th><th>年化中位數</th><th>較差的一成</th><th>贏過全部持有</th><th>最大回落</th></tr></thead><tbody><tr><td>3 檔</td><td>9.8%</td><td>2.5%</td><td>71%</td><td>−52%</td></tr><tr><td>5 檔</td><td>10.5%</td><td>5.5%</td><td>82%</td><td>−40%</td></tr><tr><td>10 檔</td><td>10.8%</td><td>8.1%</td><td>96%</td><td>−33%</td></tr><tr><td>15 檔</td><td>11.9%</td><td>10.1%</td><td>100%</td><td>−29%</td></tr></tbody></table></div><p class="sm mut" style="margin-top:8px">從符合條件的股票中隨機挑選，各模擬 300 次。</p>
+<h2 style="margin-top:14px">測過沒用，所以沒放進分數</h2><p class="sm">本益比在自己 5 年低檔、高檔，都沒有預測力。過去一年已漲超過一倍的，也沒有比較好。</p></div>`)}
+${fold('p3', '你的實際紀錄', `<div class="card">${has ? `<table><thead><tr><th>當時分數</th><th>筆數</th><th>至今平均</th><th>上漲比例</th></tr></thead><tbody>${Object.entries(G).map(([k, a]) => `<tr><td>${k}</td><td>${a.length}</td><td class="${cls(avg(a))}">${pct(avg(a), 1)}</td><td>${a.length ? Math.round(a.filter(v => v > 0).length / a.length * 100) + '%' : '—'}</td></tr>`).join('')}</tbody></table>` : `<p>已自動記下 ${cnt} 筆當月分數與股價。滿 20 天後再看過同一檔，這裡就會開始比較高分組和低分組的實際表現。</p>`}<p class="sm mut" style="margin-top:8px">高分組若連續半年輸給低分組，就該停用這套規則重新檢討。</p></div>`)}
+${fold('p4', '順風、逆風的依據', `<div class="card"><p>用 48 個產業、2013 到 2026 年測試，看之後 20 個交易日比全部產業平均多或少。</p><table><thead><tr><th>產業</th><th>多或少</th><th>表現較好的年數</th></tr></thead><tbody><tr><td><b>順風</b>：近半年前 30%、自己在漲、法人沒持續賣</td><td class="up">+0.87%</td><td>11 / 14</td></tr><tr><td>普通</td><td>+0.10%</td><td>8 / 14</td></tr><tr><td><b>逆風</b>：法人持續賣，或近半年後 30%</td><td class="dn">−0.54%</td><td>0 / 14</td></tr></tbody></table><p class="sm mut" style="margin-top:8px">順風的定義是看過結果才選的，產業名單也是用現在的股票分的，所以順風的數字會偏樂觀，只當提示、不計分。單看「法人持續買」只多 0.31%，沒有達到事先訂好的標準。也測過「多數產業在跌時減少投入」，14 年下來報酬反而更低，所以不會因為大盤弱就叫你全部賣掉。「營收領先」是跟其他產業比，屬於輔助資訊，沒有單獨回測過。</p></div>`)}
+${fold('p5', '這套規則的限制', `<div class="card"><ul><li>樣本是現在還在上市櫃的股票，已下市的沒算到，實際報酬會比回測低。</li><li>股價未還原股利，兩邊都少算；單月漲跌異常大的筆數已剔除。</li><li>每月檢查一次，沒有測盤中停損。停損價是你自己的風險上限，不是回測出來的。</li><li>過去有效不保證未來有效。這是規則的計算結果，不是投資建議。</li></ul></div>`)}`;
   }
 
   /* ---------- 事件 ---------- */
@@ -685,11 +780,14 @@ ${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7
     location.assign(`/lab/dashboard/${LAB}/${path}?stock=${encodeURIComponent(c)}`);
   }
   function onClick(e) {
-    const t = e.target.closest('button,[data-code],[data-theme],input'); if (!t) { const sm = e.target.closest('summary'); if (sm) { st.why = !sm.parentElement.open; save(); } return; } const d = t.dataset;
+    const t = e.target.closest('button,[data-code],[data-theme],input'); if (!t) { const sm = e.target.closest('summary'); if (sm) { const D = sm.parentElement; if (D.dataset.fold) S.fold[D.dataset.fold] = !D.open; else { st.why = !D.open; save(); } } return; } const d = t.dataset;
     if (t.tagName === 'INPUT') { if (d.h) { st.hold[d.h] = t.checked; save(); if (t.checked) st.guideDone = true; save(); e.stopPropagation(); drawToday(); paintPill(); } return; }
-    if (d.tab) { S.tab = d.tab; paint(); body.scrollTop = 0; }
+    if (d.tab) { S.tab = d.tab; if (d.tab === 'flow') S.theme = null; paint(); body.scrollTop = 0; }
+    else if ('back' in d) { S.theme = null; paint(); body.scrollTop = S.outTop || 0; }
+    else if (d.sort) { S.sort = { k: d.sort, up: S.sort.k === d.sort ? !S.sort.up : d.sort !== 'd2' }; paintFlow(); }
+    else if ('reval' in d) { S.vfail = {}; paintFlow(); }
     else if ('close' in d) toggle(false);
-    else if (d.theme) { S.theme = d.theme; const same = S.tab === 'flow'; S.tab = 'flow'; paint(); if (t.tagName !== 'circle' || !same) { const e = document.getElementById('udx-td'); if (e) e.scrollIntoView({ block: 'start' }); } }
+    else if (d.theme) { S.outTop = S.tab === 'flow' && !S.theme ? body.scrollTop : 0; S.theme = d.theme; S.tab = 'flow'; paint(); body.scrollTop = 0; }
     else if (d.pick) { st.hold[d.pick] = !isHold(d.pick); save(); drawToday(); paintPill(); }
     else if ('done' in d) { st.guideDone = true; save(); body.scrollTop = 0; drawToday(); }
     else if ('setstop' in d) { const P = st.pos[S.code] = st.pos[S.code] || {}; P.entry = num(document.getElementById('udx-en').value); P.stop = num(document.getElementById('udx-st').value); save(); paint(); paintPill(); }
@@ -708,7 +806,7 @@ ${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7
   }
 
   /* ---------- 啟動 ---------- */
-  S.engine = { feat, history, idx, calcFlow, dayRet, TH };
+  S.engine = { feat, history, idx, calcFlow, dayRet, TH, pickF, valOf, implied, fcst, firmsOf };
   function start() {
     mount(); let path = '';
     const q = new URLSearchParams(location.search).get('stock'); let init = q && /^\w+$/.test(q) ? q : null;
