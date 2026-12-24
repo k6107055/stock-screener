@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         優分析決策台
 // @namespace    uanalyze-decision-desk
-// @version      2.4.1
+// @version      2.4.2
 // @description  打開就知道今天要做什麼：該不該賣、法人的錢往哪個產業、點進產業看個股估值、買多少
 // @match        https://pro.uanalyze.com.tw/lab/dashboard/*
 // @run-at       document-start
@@ -10,9 +10,9 @@
 // @updateURL    https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // @downloadURL  https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // ==/UserScript==
-/* 說明（2.4）
+/* 說明（2.4.2）
  * 加速：48 個產業的結果由 GitHub 每天收盤後先算好（chips/desk_flow.js 直接執行本檔的 buildFlow，算法只有這一份），這裡只抓 desk.json；抓不到或版本不合才自己算。
- * 個股資料暫存在瀏覽器（IndexedDB），短時間內重新整理不重抓；打分數同時抓 3 檔，全部請求最多同時 4 個，被拒絕就停。
+ * 個股資料暫存在瀏覽器（IndexedDB），短時間內重新整理不重抓；打分數一次抓 1 檔，全部請求最多同時 3 個；被拒絕或連續 3 次連不上，就全部停 10 分鐘。
  * 順風產業：外層只列產業（名稱、理由、檔數），點進產業才列個股估值；其他分頁的次要內容用 fold() 收合，預設關閉。
  * 個股估值只有一份計算（valView），產業頁和單檔判斷共用；單檔判斷可查名單外的股票，例如 7714 創泓科技。
  * 估值全在瀏覽器算：預估來自優分析的每日法人平均 EPS（最近一次更新往前 7 天內取平均，超過 180 天標舊），收盤價來自證交所與櫃買每日檔。
@@ -291,11 +291,18 @@ LED:3714 6168 4956 2426 3031
 
   /* ---------- 抓資料 ---------- */
   const MAP = { px: 'ua70001_cp', rev: 'raw70004', opm: 'ua60026_cp', gm: 'ua60089_cp', inv: 'ua60161_cp', pe: 'ua70002_cp', cap: 'ua70161_cp' };
-  // 全部請求最多同時 4 個，其餘排隊，避免抓太兇被擋
-  let busyN = 0; const line4 = [];
+  // 全部請求最多同時 3 個，其餘排隊；被拒絕或連續 3 次連不上就休息 10 分鐘（重新整理也算數），避免抓太兇被擋
+  let busyN = 0, netBad = 0; const line4 = [], REST = 'udx_rest';
+  const resting = () => { try { return Date.now() - (+localStorage.getItem(REST) || 0) < 6e5; } catch (e) { return false; } };
+  const rest = () => { try { localStorage.setItem(REST, Date.now()); } catch (e) { /* 略 */ } };
+  const restErr = () => Object.assign(new Error('優分析連不上，先休息 10 分鐘'), { status: 429 });
   async function getJ(path) {
-    if (busyN >= 4) await new Promise(r => line4.push(r)); else busyN++;
-    try { const r = await fo.call(window, API + path); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.json(); }
+    if (busyN >= 3) await new Promise(r => line4.push(r)); else busyN++;
+    try {
+      if (resting()) throw restErr();
+      let r; try { r = await fo.call(window, API + path); netBad = 0; } catch (e) { if (++netBad >= 3) { rest(); throw restErr(); } throw Object.assign(new Error('連不上'), { net: true }); }
+      if (!r.ok) { if (r.status === 403 || r.status === 429) rest(); const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.json();
+    }
     finally { const n = line4.shift(); if (n) n(); else busyN--; }
   }
   // 同時處理 n 檔；job 回傳 false 就全部停下
@@ -696,7 +703,7 @@ ${fold('ind', '產業的法人、營收數字', `<div class="card"><dl class="ou
   }
   async function scoreTheme() {
     if (S.busyT || !S.theme) return; const L = TH[S.theme].filter(c => !(S.data[c] && S.data[c].f)); let i = 0;
-    await pooled(L, 3, async c => { S.busyT = `${++i}/${L.length}`; if (S.open && S.tab === 'flow') paintFlow(); try { await core(c); } catch (e) { if (e.status === 403 || e.status === 429) return false; } await wait(250); });
+    await pooled(L, 1, async c => { S.busyT = `${++i}/${L.length}`; if (S.open && S.tab === 'flow') paintFlow(); try { await core(c); } catch (e) { if (e.status === 403 || e.status === 429) return false; } await wait(250); });
     S.busyT = null; if (S.open && S.tab === 'flow') paintFlow();
   }
 
@@ -794,9 +801,9 @@ ${fold('links', '想再查證，照問題找圖表', `<div class="card">${LINKS.
     let P; try { await loadFlow().catch(() => {}); P = await pool(); } catch (e) { S.scan = null; S.scanErr = '讀不到全市場清單（' + e.message + '），稍後再試。'; show(); return; }
     if (!st.scan || st.scan.day !== today() || !st.scan.seen) st.scan = { day: today(), done: 0, seen: [], hit: [] };
     const seen = new Set(st.scan.seen), list = mode === 'tail' ? tails().sort(byBest).flatMap(t => TH[t.t].map(c => ({ c, n: nameOf(c), ind: t.t }))) : P.list, todo = list.filter(q => !seen.has(q.c)).slice(0, mode === 'tail' ? 300 : 100); let bad = 0, k = 0;
-    await pooled(todo, 3, async q => {
+    await pooled(todo, 1, async q => {
       if (S.scan.stop) return false;
-      try { const o = await core(q.c), f = o.f; if (f.s >= 6) st.scan.hit.push([q.c, q.n || o.name, q.ind, f.s, f.parts.map(Number).join(''), f.p, f.y3, f.gm, f.hi - 1, o.capV]); if (!mineList().some(m => m[0] === q.c) && q.c !== S.code) delete S.data[q.c]; bad = 0; } catch (e) { if (e.status === 403 || e.status === 429 || (e.status && ++bad > 5)) { S.scanErr = '優分析暫時拒絕讀取，已停下來。過幾分鐘再繼續。'; return false; } }
+      try { const o = await core(q.c), f = o.f; if (f.s >= 6) st.scan.hit.push([q.c, q.n || o.name, q.ind, f.s, f.parts.map(Number).join(''), f.p, f.y3, f.gm, f.hi - 1, o.capV]); if (!mineList().some(m => m[0] === q.c) && q.c !== S.code) delete S.data[q.c]; bad = 0; } catch (e) { if (e.status === 403 || e.status === 429 || (e.status && ++bad > 5)) { S.scanErr = '優分析暫時拒絕讀取，已停下來。過 10 分鐘再繼續。'; return false; } if (e.net) return; }
       st.scan.seen.push(q.c); st.scan.done++; if (++k % 5 === 0) { st.lock = Date.now(); save(); show(); } await wait(280);
     });
     S.scan = null; st.lock = 0; save(); show();
@@ -805,7 +812,7 @@ ${fold('links', '想再查證，照問題找圖表', `<div class="card">${LINKS.
     const q = st.scan && st.scan.day === today() && st.scan.seen ? st.scan : null, P = S.pool, run = !!S.scan, H = q ? hits().sort((a, b) => b[3] - a[3] || b[6] - a[6]) : [], B0 = H.filter(h => h[3] >= BUY), W = H.filter(h => h[3] < BUY), TW = B0.filter(h => wind(h[0]) === 'tail'), B = B0.filter(h => !TW.includes(h));
     const tbl = a => `<div class="tw"><table><thead><tr><th>股票</th><th class="l">產業</th><th class="l">順逆風</th><th>分數</th><th class="l">8 項條件</th><th>現價</th><th>近 3 月營收年增</th><th>毛利率年增</th><th>距一年高點</th><th>市值（億）</th></tr></thead><tbody>${a.map(h => `<tr class="go" data-code="${esc(h[0])}"><td><b>${esc(h[0])} ${esc(h[1])}</b></td><td class="l mut">${T_OF[h[0]] || esc(String(h[2] || '').split('、')[0])}</td><td class="l">${windTag(h[0]) || '—'}</td><td><b>${h[3]}</b></td><td class="l">${dots({ s: h[3], parts: [...h[4]].map(Number) })}</td><td>${price(h[5])}</td><td class="${cls(h[6])}">${pct(h[6])}</td><td class="${cls(h[7])}">${h[7] == null ? '—' : (h[7] > 0 ? '+' : '−') + Math.abs(h[7]).toFixed(1)}</td><td>${pct(h[8])}</td><td>${h[9] ? money(h[9]) : '—'}${h[9] && h[9] < 30 ? '（小）' : ''}</td></tr>`).join('')}</tbody></table></div>`;
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><p class="vd">${q ? `已檢查 ${q.done} 檔，${B0.length} 檔符合買進條件，${TW.length} 檔順風` : '從全市場找符合買進條件的股票'}</p><p class="mut">先用月營收年增超過 20% 且正在加速，篩出${P ? ` ${P.list.length} 檔` : '候選'}，再逐檔算 8 項條件。順風產業、創高的股票先算，所以先掃的命中率較高。</p>
-<p style="display:flex;gap:10px;align-items:center;margin-top:10px">${run ? '<button class="ghost" data-stop>停止</button>' : `<button class="pri" data-scan ${q && P && q.done >= P.list.length ? 'disabled' : ''}>${q && q.done ? '再掃 100 檔' : '開始掃描 100 檔'}</button>`}<span class="mut sm">${run ? '掃描中，可以先切到其他分頁' : '100 檔約需 20～30 秒，結果保留到今天結束'}</span></p>${S.scanErr ? `<p class="dn">${esc(S.scanErr)}</p>` : ''}</div>
+<p style="display:flex;gap:10px;align-items:center;margin-top:10px">${run ? '<button class="ghost" data-stop>停止</button>' : `<button class="pri" data-scan ${q && P && q.done >= P.list.length ? 'disabled' : ''}>${q && q.done ? '再掃 100 檔' : '開始掃描 100 檔'}</button>`}<span class="mut sm">${run ? '掃描中，可以先切到其他分頁' : '100 檔約需 1 分鐘，結果保留到今天結束'}</span></p>${S.scanErr ? `<p class="dn">${esc(S.scanErr)}</p>` : ''}</div>
 ${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7 分以上，而且順風</h2>${tbl(TW)}<p class="sm mut" style="margin-top:8px">順風代表所屬產業近半年強弱排前 30%、自己也在漲，而且法人沒有持續賣。它是提示，不影響分數。</p></div>` : ''}${B.length ? fold('find7', '7 分以上，但沒有順風', `<div class="card">${tbl(B)}<p class="sm mut" style="margin-top:8px">這是候選名單，不是買進順序。單檔 3 個月上漲機率約五成，要靠分散到 10 檔以上、並在掉到 4 分時賣出。</p></div>`, `${B.length} 檔`, !TW.length) : ''}${W.length ? fold('find6', '只差一項（6 分）', `<div class="card">${tbl(W)}</div>`, `${W.length} 檔`) : ''}`;
   }
 
