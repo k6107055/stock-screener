@@ -256,7 +256,10 @@ def update_fin(fin, order, now, budget):
     start = f"{now.year - 2}-01-01"
     left = fm_left()
     log(f"季報要更新 {len(todo)} 檔，FinMind 剩 {left} 次，這次最多 {budget} 次")
-    room = budget if left is None else min(budget, left - KEEP_FREE)
+    # 半夜到清晨每日選股也要用 FinMind（最多 300 次），多留一點給它
+    keep = KEEP_FREE + 300 if now.hour < 5 else KEEP_FREE
+    room = budget if left is None else min(budget, left - keep)
+    full = room >= 2 * len(todo)
     try:
         for c in todo:
             if room < 2:
@@ -270,6 +273,10 @@ def update_fin(fin, order, now, budget):
     except Quota:
         log("  FinMind 額度用完，剩下的下次再補")
     log(f"季報這次補了 {n} 檔，還剩 {len(todo) - n} 檔")
+    # 是因為額度不夠才沒補完，就請工作流程排下一批；額度夠卻抓不到的，等明天再試，不會一直重跑
+    if os.getenv("GITHUB_OUTPUT") and len(todo) > n and not full:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fo:
+            fo.write("more=1\n")
     return len(todo) - n
 
 
