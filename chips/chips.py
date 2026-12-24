@@ -10,6 +10,7 @@ Atlas 每日籌碼資料（給手機 App 讀）
   s/<代號>.json      每檔最近 HIST 個交易日：外資、投信、自營、融資、融券、收盤、成交量
   rank.json          全市場排行用的指標（連買天數、5/20 日累積、站上月線、量比…）
   market.json        大盤：漲跌家數、三大法人買賣金額
+  theme.json         48 個產業的順風／普通／逆風和成分股（算法在 themes.py）
 單位：法人／成交量＝張（1000 股），融資券＝張，金額＝億元
 """
 from __future__ import annotations
@@ -22,6 +23,8 @@ import time
 from pathlib import Path
 
 import requests
+
+import themes
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "chips-out")
 DB, SD = OUT / "db", OUT / "s"
@@ -383,6 +386,11 @@ def main():
     log(f"已有 {len(days)} 天資料")
     update(days)
     build(days)
+    try:                           # 產業算錯不能影響原本的籌碼
+        o = themes.write(days, OUT)
+        log(f"順風產業：{sum(x['w'] == 'tail' for x in o['th'])} 個，資料 {o['d']}" if o else "順風產業：天數不夠，先不算")
+    except Exception as e:  # noqa: BLE001
+        log("順風產業算不出來，保留上一份", repr(e))
     (OUT / "README.md").write_text("Atlas 每日籌碼資料（自動產生，請勿手動修改）\n", "utf-8")
 
 
