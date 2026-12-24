@@ -22,7 +22,8 @@
 | `screener/notify.py` | 跑完後交給 LINE 小幫手（Apps Script）推播與自動報告 |
 | `docs/index.html` | 網站（優分析網址設定在 `UANALYZE_URL`） |
 | `docs/data/` | 每日結果（自動產生） |
-| `.github/workflows/daily.yml` | 每個交易日 19:17 自動執行 |
+| `.github/workflows/daily.yml` | 每個交易日 19:23 由準時接力叫起來執行 |
+| `.github/workflows/ontime.yml` | 準時接力：每小時檢查每日選股、論點週檢查有沒有漏跑，漏了補叫、失敗重試 |
 
 ## 第一次設定
 

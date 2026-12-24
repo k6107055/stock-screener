@@ -1,0 +1,40 @@
+name: 準時接力
+
+# GitHub 自己的排程常晚 6～18 小時。影音解析由 Apps Script 每小時 23 分準時叫，
+# 它一開始跑，這裡就跟著檢查「每日選股」「論點訊號週檢查」有沒有漏跑，漏了就補叫、失敗就重試。
+on:
+  workflow_run:
+    workflows: ['影音解析（Atlas）']
+    types: [requested]
+    branches: [main]
+  schedule:
+    # 第二道保險：台灣時間 19～22 點、9～11 點的 37 分（準不準時都沒關係，做過會自動跳過）
+    - cron: '37 11-14 * * *'
+    - cron: '37 1-3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: ontime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          sparse-checkout: |
+            .github/scripts
+            docs/data/latest.json
+          sparse-checkout-cone-mode: false
+      - name: 檢查漏跑並補叫
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/ontime.py

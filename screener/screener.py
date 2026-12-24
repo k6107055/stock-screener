@@ -59,6 +59,9 @@ P = {
     "prefer_ind": ["半導體業"],    # 偏好產業：排在最前面（AI 週期優先看半導體）
     "ready_pct": 0.03,            # 準備區：收盤在樞紐點下方 3% 以內
     "min_score_action": 3,        # 可買／準備區都要型態評分 ≥ 3
+    # 資料日判定（2026-12-24 加：Yahoo 個股和大盤常常不是同一天更新完）
+    "day_coverage": 0.60,         # 某一天至少要有 6 成股票有成交資料，才算「這天收完了」
+    "min_universe": 300,          # 可計算股票少於這個數就不發佈（避免用殘缺資料蓋掉網站）
 }
 PREFER_FILE = Path(__file__).resolve().parent / "prefer.txt"   # 自選的 AI 供應鏈代號（一行一個，可留空）
 
@@ -196,6 +199,71 @@ def download_index(period: str = "2y", start: str | None = None) -> pd.DataFrame
             log(f"大盤下載失敗：{e}")
         time.sleep(15)
     raise RuntimeError("無法取得加權指數")
+
+
+# ---------------------------------------------------------------- 資料日對齊
+TW = dt.timezone(dt.timedelta(hours=8))
+
+
+def day_cutoff(now: dt.datetime | None = None) -> dt.date:
+    """最多用到哪一天的 K 棒：台灣時間 14:00 前今天還沒收完，只用到昨天（盤中的半天資料會算出假突破）"""
+    now = now or dt.datetime.now(TW)
+    return now.date() if now.hour >= 14 else now.date() - dt.timedelta(days=1)
+
+
+def _index_rows_finmind(start: dt.date) -> list[dict]:
+    headers = dict(UA)
+    tok = os.getenv("FINMIND_TOKEN", "").strip()
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    r = requests.get(FINMIND_URL, params={"dataset": "TaiwanStockPrice", "data_id": "TAIEX", "start_date": start.isoformat()},
+                     headers=headers, timeout=60)
+    r.raise_for_status()
+    return r.json().get("data", [])
+
+
+def fill_index(idx: pd.DataFrame, need: dt.date, fetch=_index_rows_finmind) -> pd.DataFrame:
+    """Yahoo 的加權指數比個股慢更新時，用 FinMind 補上缺的那幾天；補不到就原樣傳回"""
+    last = idx.index[-1].date()
+    if last >= need:
+        return idx
+    try:
+        new = {}
+        for x in fetch(last + dt.timedelta(days=1)):
+            d = dt.date.fromisoformat(str(x["date"])[:10])
+            if last < d <= need and float(x["close"]) > 0:
+                new[pd.Timestamp(d, tz=idx.index.tz)] = {"Open": float(x["open"]), "High": float(x["max"]), "Low": float(x["min"]),
+                                                         "Close": float(x["close"]), "Volume": float(x.get("Trading_Volume") or 0)}
+        if new:
+            idx = pd.concat([idx, pd.DataFrame.from_dict(new, orient="index")]).sort_index()
+            log(f"大盤用 FinMind 補了 {len(new)} 天，到 {idx.index[-1].date()}")
+    except Exception as e:  # noqa: BLE001
+        log(f"⚠️ 大盤補資料失敗：{e}")
+    return idx
+
+
+def align(prices: dict[str, pd.DataFrame], idx: pd.DataFrame, cutoff: dt.date | None = None,
+          fetch=_index_rows_finmind) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    """找出「大盤和 6 成以上個股都有資料」的最近一天，把兩邊都切到那一天為止"""
+    cutoff = cutoff or day_cutoff()
+    count: dict[dt.date, int] = {}
+    for df in prices.values():
+        for d in {x.date() for x in df.index[-8:]}:
+            if d <= cutoff:
+                count[d] = count.get(d, 0) + 1
+    ok = sorted(d for d, n in count.items() if n >= len(prices) * P["day_coverage"])
+    log("最近幾天有資料的檔數：" + "、".join(f"{d:%m/%d} {count[d]}" for d in sorted(count)[-5:]))
+    if not ok:
+        raise RuntimeError("最近幾天沒有任何一天的股價是完整的，可能是資料來源還沒更新")
+    idx = fill_index(idx[idx["Close"].notna()], ok[-1], fetch)
+    idx_days = {x.date() for x in idx.index[-15:]}
+    both = [d for d in ok if d in idx_days]
+    if not both:
+        raise RuntimeError("大盤和個股的日期對不起來，可能是資料來源還沒更新")
+    day = both[-1]
+    log(f"這次使用的資料日：{day}")
+    cut = lambda df: df[[x.date() <= day for x in df.index]]  # noqa: E731
+    return {t: c for t, c in ((t, cut(df)) for t, df in prices.items()) if len(c)}, cut(idx)
 
 
 # ---------------------------------------------------------------- 計算
@@ -354,8 +422,8 @@ def run(universe: pd.DataFrame, prices: dict[str, pd.DataFrame], idx: pd.DataFra
         rows.append(a)
         dfs[u["id"]] = df
     log(f"可計算股票：{len(rows)} 檔")
-    if not rows:
-        raise RuntimeError("沒有任何股票可計算，可能是資料來源失敗")
+    if len(rows) < P["min_universe"]:
+        raise RuntimeError(f"可計算股票只有 {len(rows)} 檔（至少要 {P['min_universe']} 檔），可能是資料來源還沒更新，這次不發佈")
 
     rs = rs_rating(pd.Series([r["rs_raw"] for r in rows]).fillna(-9))
     for r, v in zip(rows, rs):
@@ -556,6 +624,7 @@ def main() -> int:
     if len(prices) < len(tickers) * 0.5:
         log("⚠️ 下載成功率低於 5 成，為避免錯誤結果，這次不更新")
         return 1
+    prices, idx = align(prices, idx)
     result = run(universe, prices, idx)
     save(result)
     try:
