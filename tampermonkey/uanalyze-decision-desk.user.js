@@ -10,6 +10,12 @@
 // @updateURL    https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // @downloadURL  https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // ==/UserScript==
+/* 說明（2.3）
+ * 順風產業：外層只列產業（名稱、理由、檔數），點進產業才列個股估值；其他分頁的次要內容用 fold() 收合，預設關閉。
+ * 估值全在瀏覽器算：預估來自優分析的每日法人平均 EPS（最近一次更新往前 7 天內取平均，超過 180 天標舊），收盤價來自證交所與櫃買每日檔。
+ * 隱含成長：兩段式反推，第 1～5 年 g、第 6～10 年 5%、永續 2%、折現率 10%。驗算：股價 688、EPS 12.5 → 37.8%。
+ * 家數：只在使用者自己開過「法人預估」頁後才補得上，不碰登入資訊。估值不計入分數。
+ */
 (function () {
   'use strict';
   if (window.__udx) return;
@@ -339,7 +345,7 @@ LED:3714 6168 4956 2426 3031
   }
   // 家數：這個資料來源只給當天平均。看過「法人預估」頁的，用各家平均對得上才標確定的家數
   function firmsOf(f, v) {
- if (!f || !v || !v.u.length) return null; const all = new Set(); let ok = true;
+    if (!f || !v || !v.u.length) return null; const all = new Set(); let ok = true;
     v.u.forEach(([z, a, b]) => { const L = Object.entries(f[z] || {}); L.forEach(x => all.add(x[0])); const m = k => { const q = L.map(x => x[1][k]).filter(n => n != null); return q.length ? avg(q) : null; }; if (![0, 1, 2, 3].some(k => m(k) != null && m(k + 1) != null && Math.abs(m(k) - a) < 0.02 && Math.abs(m(k + 1) - b) < 0.02)) ok = false; });
     return all.size ? { n: all.size, ok } : null;
   }
