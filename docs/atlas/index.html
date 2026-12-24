@@ -373,6 +373,18 @@ a.ts{font-variant-numeric:tabular-nums;font-size:12px;background:var(--pri2);col
   #hb .hrow{grid-template-columns:10px 46px 70px minmax(0,1fr);padding:8px 4px}
   #hb .card{column-span:none}
 }
+/* v2.40 選股 → 順風產業 */
+.wg summary,.wd summary{list-style:none;cursor:pointer}.wg summary::-webkit-details-marker,.wd summary::-webkit-details-marker{display:none}
+.wg>summary h3{margin:0}.wg>summary h3::after,.wd>summary::after{content:'▾';margin-left:auto;color:var(--sub);font-weight:400}
+.wg[open]>summary h3::after,.wd[open]>summary::after{content:'▴'}
+.wg[open]>summary h3{margin-bottom:6px}
+.wd{border-top:1px solid var(--line)}
+.wd>summary{display:flex;align-items:center;gap:10px;padding:10px 0}
+.wd>summary .l{flex:1;min-width:0}.wd>summary .nm{white-space:normal}.wd>summary .r{text-align:right;font-variant-numeric:tabular-nums}
+.wd>summary .r b{font-size:16px}
+.wd>summary::after{margin-left:0;width:14px;text-align:center}
+.wdb{padding:0 0 8px}.wdb .ht{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,.95fr))}.wdb .ht.hd{position:static}
+.wdm{font-size:14px;background:var(--downbg);border-radius:10px;padding:8px 10px;margin-bottom:6px}
 #installHint{position:fixed;z-index:35;left:12px;right:12px;bottom:calc(var(--nav) + env(safe-area-inset-bottom,0px) + 12px);margin:0;box-shadow:0 4px 20px #0002}
 #installHint .btns{justify-content:flex-end;margin-top:8px}
 @media (min-width:1000px),(display-mode:standalone){#installHint{display:none}}
@@ -681,7 +693,7 @@ window.addEventListener('pageshow', () => runLive());
 window.addEventListener('focus', () => runLive());
 let NAV = [], CUR = {v: 'home', arg: null};   // 上一頁堆疊（像 iPhone 一樣往左滑回去）
 const SCR = {};                               // 每個分頁記住捲到哪
-const TITLES = {home:'庫存', stock:'自選', pick:'籌碼選股', info:'資訊', book:'記帳', asset:'資產', est:'法人預估紀錄', idx:'指數', note:'影音筆記', cyc:'產業循環'};
+const TITLES = {home:'庫存', stock:'自選', pick:'選股', info:'資訊', book:'記帳', asset:'資產', est:'法人預估紀錄', idx:'指數', note:'影音筆記', cyc:'產業循環'};
 const VIEWS = () => ({home: vHome, stock: vStock, pick: vPick, info: vInfo, book: vBook, asset: vAsset, est: vEst, idx: vIdx, note: vNote, cyc: vCyc});
 // opt.tab＝從下方分頁列切換（清空上一頁）；opt.back＝返回；opt.same＝同一頁重新整理
 function renderView(arg){
@@ -2004,32 +2016,82 @@ function pickCell(k, r){
   if (k === 'vol') return `<b>${fmt(v)}</b>`;
   return `<b class="${cls(v)}">${sgn(v)}${fmt(v)}</b>`;
 }
+// 選股頁上面的切換：順風產業（預設）／籌碼排行
+const pickSeg = on => `<div class="seg" id="pseg">${[['wind', '順風產業'], ['chip', '籌碼排行']].map(([k, t]) => `<button data-p="${k}" class="${k === on ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const bindPickSeg = () => $$('#pseg button').forEach(b => b.onclick = () => { SUB.pkt = b.dataset.p; saveSub(); vPick(); });
+const myStocks = () => { const my = {}, F = HOMEF || ls.get('homeF', null); ((F && F.pf && F.pf.hold) || []).forEach(x => my[x.code] = 'h'); (LISTS ? LISTS.lists : []).forEach(l => l.codes.forEach(c => my[c] = my[c] || 'w')); return my; };
+const myTag = k => k === 'h' ? ' <span class="tag h">持股</span>' : k === 'w' ? ' <span class="tag w">自選</span>' : '';
+
+// ====================== v2.40 順風產業（GitHub 每天收盤後算好 theme.json，算法在 chips/themes.py，跟優分析決策台同一套）======================
+const WD_S = {in: '法人持續買', turn: '法人剛轉買', fade: '法人買盤變少', flat: '法人沒有明顯方向', out: '法人持續賣'};
+const wdYi = v => `<span class="${cls(v)}">${sgn(v)}${fmt(v, Math.abs(v) < 10 ? 1 : 0)} 億</span>`;
+function wdRow(x, my, of){
+  const mine = x.m.filter(s => my[s[0]]);
+  const was = x.pw && x.pw !== x.w ? (x.w === 'tail' ? '<span class="tag h">本週新進</span>' : x.pw === 'tail' ? '<span class="tag">剛掉出順風</span>' : '') : '';
+  return `<details class="wd" data-t="${esc(x.t)}"><summary><div class="l"><div class="nm">${esc(x.t)}${was}${mine.length ? `<span class="tag w">你有 ${mine.length} 檔</span>` : ''}</div>
+      <div class="sub">${x.no ? `強弱第 ${x.no} 名` : '成交太少，不排名'}・${WD_S[x.s] || ''}</div></div>
+      <div class="r"><b class="${cls(x.ab)}">${sgn(x.ab)}${x.ab}%</b><div class="sub">近半年</div></div></summary><div class="wdb"></div></details>`;
+}
+function wdMembers(x, my){
+  return `<div class="sub" style="margin:2px 0 4px">法人近 5 日 ${wdYi(x.n5)}・近 20 日 ${wdYi(x.n20)}</div>
+    <div class="ht hd"><div>股票</div><div class="c">收盤／今日</div><div class="c">近半年</div><div class="c">法人20日</div></div>
+    ${x.m.map(s => `<div class="ht rw" data-code="${esc(s[0])}"><div><div class="nm2">${esc(s[1])}${myTag(my[s[0]])}</div><div class="cd">${esc(s[0])}・月線${s[6] ? '上' : '下'}</div></div>
+      <div class="c"><b class="${cls(s[3])}">${fp(s[2])}</b><br>${pctC(s[3], true)}</div><div class="c"><b>${pctC(s[4])}</b></div><div class="c">${wdYi(s[5])}</div></div>`).join('')}`;
+}
+async function windView(){
+  const M = $('#main');
+  M.innerHTML = pickSeg('wind') + `<div id="wdx">${loading('讀取產業強弱…')}</div>`;
+  bindPickSeg();
+  const box = $('#wdx');
+  let D; try { D = await gh('theme.json', 1800000); if (!D || !D.th) throw new Error('格式不對'); }
+  catch(e){ if (box.isConnected) box.innerHTML = '<div class="card"><div class="empty">產業資料讀不到，請稍後按 ↻ 重試</div></div>'; return; }
+  if (!box.isConnected) return;
+  const my = myStocks(), by = w => D.th.filter(x => x.w === w), T = by('tail'), H = by('head'), N = by('side');
+  D.th.forEach(x => x.m.forEach(s => { if (s[1]) rankNames.set(s[0], s[1]); }));
+  const inHead = H.map(x => [x.t, x.m.filter(s => my[s[0]])]).filter(a => a[1].length);
+  const grp = (k, t, L, note, open) => `<details class="card wg" data-g="${k}"${open ? ' open' : ''}><summary><h3>${t} <span class="sub" style="font-weight:400">${L.length} 個</span></h3></summary>${note}${L.map(x => wdRow(x, my, D.of)).join('') || '<div class="empty">目前沒有</div>'}</details>`;
+  box.innerHTML = `<div class="card"><div class="mid">${T.length ? `現在順風的產業有 ${T.length} 個` : '現在沒有順風的產業'}</div>
+      <div class="sub" style="margin-top:4px">${esc(mdS(D.d))} 收盤・${D.of} 個產業裡，${D.env}% 近半年是漲的</div>
+      <div class="verdict">${T.length ? '找新股票先看順風產業，避開逆風產業。這只是縮小範圍，不是買進訊號。' : '沒有產業同時「夠強、自己在漲、法人沒有一直賣」。現在不用急著找新股票。'}</div></div>
+    ${T.length ? grp('tail', '🔴 順風', T, '', true) : ''}
+    ${grp('head', '🟢 逆風（先避開）', H, inHead.length ? `<div class="wdm">你的股票在這裡：${inHead.map(([t, a]) => `${esc(t)}（${a.map(s => cn(s[0], s[1])).join('、')}）`).join('、')}</div>` : '', !T.length || inHead.length > 0)}
+    ${grp('side', '⚪ 普通', N, '', false)}
+    <details class="card wg"><summary><h3>怎麼算的？準嗎？</h3></summary><div class="sub" style="line-height:1.7">
+      <b>順風</b>：近半年強弱排在前 30%、產業自己也在漲、法人沒有持續賣。<br><b>逆風</b>：法人 5 日和 20 日都在賣，或強弱排在後 30%。<br>
+      <b>過去 14 年</b>：之後一個月，順風產業平均比全部產業多 0.87%，逆風少 0.54%。差距不大，而且產業名單是用現在的公司回頭挑的，實際效果要再打折。<br>
+      <b>近半年</b>＝近 120 個交易日，除權息不算下跌。法人＝外資＋投信。資料來自證交所和櫃買中心，收盤後自動更新。</div></details>`;
+  const find = t => D.th.find(x => x.t === t);
+  $$('.wd', box).forEach(d => d.addEventListener('toggle', () => { const b = $('.wdb', d); if (!d.open || b.innerHTML) return; b.innerHTML = wdMembers(find(d.dataset.t), my); bindCodes(b); }));
+}
 async function vPick(){
+  if ((SUB.pkt || 'wind') === 'wind') return windView();
   const M = $('#main');
   const cur = SUB.pk || 'fs', mkt = SUB.pm || 'all', minV = SUB.pv == null ? 500 : SUB.pv;
-  M.innerHTML = `<div class="tabsm" style="flex-wrap:wrap" id="pks">${PRESETS.map(p => `<button data-k="${p[0]}" class="${p[0] === cur ? 'on' : ''}">${p[1]}</button>`).join('')}</div>
+  M.innerHTML = `${pickSeg('chip')}<div class="tabsm" style="flex-wrap:wrap" id="pks">${PRESETS.map(p => `<button data-k="${p[0]}" class="${p[0] === cur ? 'on' : ''}">${p[1]}</button>`).join('')}</div>
     <div class="tabsm" id="pkf">${[['all', '全部'], ['TWSE', '上市'], ['TPEX', '上櫃']].map(([k, t]) => `<button data-m="${k}" class="${mkt === k ? 'on' : ''}">${t}</button>`).join('')}
       <span style="width:8px"></span>${[0, 500, 2000].map(n => `<button data-v="${n}" class="${minV === n ? 'on' : ''}">${n ? '量≥' + fmt(n) : '不限量'}</button>`).join('')}</div>
     <div id="pkb">${loading('讀取全市場籌碼…')}</div>`;
+  bindPickSeg();
+  const box = $('#pkb');
   $$('#pks button').forEach(b => b.onclick = () => { SUB.pk = b.dataset.k; saveSub(); vPick(); });
   $$('#pkf [data-m]').forEach(b => b.onclick = () => { SUB.pm = b.dataset.m; saveSub(); vPick(); });
   $$('#pkf [data-v]').forEach(b => b.onclick = () => { SUB.pv = +b.dataset.v; saveSub(); vPick(); });
   let R;
   try { R = await gh('rank.json', 1800000); }
-  catch(e){ if (VIEW !== 'pick' || !$('#pkb')) return; $('#pkb').innerHTML = `<div class="card"><div class="empty">籌碼資料還在第一次建立（GitHub 正在回補約半年的資料，大約 1 小時）<br>晚點再打開就有了</div></div>`; return; }
-  if (VIEW !== 'pick') return;
+  catch(e){ if (VIEW !== 'pick' || !box.isConnected) return; box.innerHTML = `<div class="card"><div class="empty">籌碼資料還在第一次建立（GitHub 正在回補約半年的資料，大約 1 小時）<br>晚點再打開就有了</div></div>`; return; }
+  if (VIEW !== 'pick' || !box.isConnected) return;
   const ci = {}; R.cols.forEach((c, i) => ci[c] = i);
   const rows = R.rows.map(a => { const o = {}; R.cols.forEach((c, i) => o[c] = a[i]); return o; });
   rows.forEach(r => { if (r.name) rankNames.set(String(r.code), r.name); });
   const P = PRESETS.find(p => p[0] === cur) || PRESETS[0];
-  const my = {}; ((HOMEF && HOMEF.pf && HOMEF.pf.hold) || []).forEach(x => my[x.code] = 'h'); (LISTS ? LISTS.lists : []).forEach(l => l.codes.forEach(c => my[c] = my[c] || 'w'));
+  const my = myStocks();
   const list = rows.filter(r => (mkt === 'all' || r.mkt === mkt) && (r.vol || 0) >= minV && P[2](r)).sort(P[3]);
-  $('#pkb').innerHTML = `<div class="card pk"><div class="sub" style="margin-bottom:4px">${esc(R.d)} 收盤・符合 ${list.length} 檔${list.length > 80 ? '（顯示前 80）' : ''}・單位：張</div>
+  box.innerHTML = `<div class="card pk"><div class="sub" style="margin-bottom:4px">${esc(R.d)} 收盤・符合 ${list.length} 檔${list.length > 80 ? '（顯示前 80）' : ''}・單位：張</div>
     <div class="ht hd"><div>股票</div><div class="c">收盤／漲跌</div>${P[4].map(c => `<div class="c">${c[1]}</div>`).join('')}</div>
-    ${list.slice(0, 80).map(r => `<div class="ht rw" data-code="${esc(r.code)}"><div><div class="nm2">${esc(r.name)}${my[r.code] === 'h' ? ' <span class="tag h">持股</span>' : my[r.code] === 'w' ? ' <span class="tag w">自選</span>' : ''}</div><div class="cd">${esc(r.code)}${r.mkt === 'TPEX' ? '・櫃' : ''}</div></div>
+    ${list.slice(0, 80).map(r => `<div class="ht rw" data-code="${esc(r.code)}"><div><div class="nm2">${esc(r.name)}${myTag(my[r.code])}</div><div class="cd">${esc(r.code)}${r.mkt === 'TPEX' ? '・櫃' : ''}</div></div>
       <div class="c"><b class="${cls(r.chgPct)}">${fp(r.close)}</b><br>${pctC(r.chgPct, true)}</div>${P[4].map(c => `<div class="c">${pickCell(c[0], r)}</div>`).join('')}</div>`).join('') || '<div class="empty">今天沒有符合的股票</div>'}</div>
     <div class="sub" style="padding:0 4px 12px">💡 資料來源：證交所、櫃買中心，每天收盤後（約 16:45、21:45）自動更新。外資＝外資及陸資（不含外資自營商）。</div>`;
-  bindCodes($('#pkb'));
+  bindCodes(box);
 }
 
 // ====================== 資訊（法人預估／產業研究包／報告）======================
