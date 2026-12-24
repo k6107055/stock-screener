@@ -1,6 +1,6 @@
 // Atlas：畫面檔存在手機 → 打開瞬間出現；新版在背景更新
-// v39：選股頁加入順風產業。
-const V = 'atlas-shell-v39';
+// v40：8 分體檢、電腦版選股與自選重新排版。
+const V = 'atlas-shell-v40';
 const SHELL = ['./icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lwc-4.1.3.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(async c => {

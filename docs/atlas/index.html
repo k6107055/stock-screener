@@ -285,7 +285,6 @@ body:not(.priv) .privhint{display:none}
   #main.v-idx>.card:not(#ixq){grid-column:2;grid-row:1 / span 2}
   #main.v-idx>.sub{grid-column:1;grid-row:2}
   #main.v-idx .chart{height:560px}
-  #main.v-pick{max-width:1040px}
   /* 觀測站表格 */
   .ob .ot{grid-template-columns:92px 150px 96px minmax(0,1fr) minmax(160px,280px);column-gap:12px;align-items:start}
   .ob .ot.hd{display:grid;font-size:12px;color:var(--sub);padding:4px 0}
@@ -385,6 +384,66 @@ a.ts{font-variant-numeric:tabular-nums;font-size:12px;background:var(--pri2);col
 .wd>summary::after{margin-left:0;width:14px;text-align:center}
 .wdb{padding:0 0 8px}.wdb .ht{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,.95fr))}.wdb .ht.hd{position:static}
 .wdm{font-size:14px;background:var(--downbg);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+/* v2.41 8 分體檢、先研究、配對畫面 */
+.hs{display:inline-block;font-size:11.5px;font-weight:700;line-height:1.5;padding:0 6px;border-radius:6px;background:var(--bg);color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hs.g{background:var(--upbg);color:var(--up)}.hs.b{background:var(--downbg);color:var(--down)}
+.wp{font-size:12px;font-weight:600;white-space:nowrap}
+.hsv{display:flex;align-items:center;gap:14px;border-radius:12px;padding:10px 14px;background:var(--bg)}
+.hsv.up{background:var(--upbg);color:var(--tx)}.hsv.down{background:var(--downbg);color:var(--tx)}
+.hsv.up .mid,.hsv.up>b{color:var(--up)}.hsv.down .mid,.hsv.down>b{color:var(--down)}
+.hsv>b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}.hsv>b small{font-size:15px;font-weight:500;opacity:.7}
+.hsb{display:flex;gap:3px;margin-top:5px}.hsb i{width:20px;height:6px;border-radius:3px;background:var(--line)}.hsb i.on{background:currentColor}
+.hsv.up .hsb{color:var(--up)}.hsv.down .hsb{color:var(--down)}.hsv.flat .hsb{color:var(--sub)}
+.hsf{margin-top:10px}.hsf>summary h3{font-size:13.5px;font-weight:500;color:var(--pri)}
+@media (max-width:999px){.v-home .ht.rw .c{font-size:13px;letter-spacing:-.2px}}
+.hch{margin:12px 0 2px;font-weight:600}
+.hc{display:flex;gap:9px;padding:6px 0;border-top:1px solid var(--line)}.hch+.hc{border-top:0}
+.hc i{flex:none;width:20px;height:20px;border-radius:50%;font-style:normal;font-size:12px;line-height:20px;text-align:center;background:var(--bg);color:var(--sub)}
+.hc.ok i{background:var(--upbg);color:var(--up)}.hc b{font-size:14px;font-weight:600}.hc:not(.ok) b{color:var(--sub)}
+.hg{display:flex;font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 2px}.hg span{margin-left:auto;font-weight:400}.hg.g{color:var(--up)}.hg.b{color:var(--down)}
+.hl2{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}.hg+.hl2{border-top:0}
+.hl2 .l{flex:1;min-width:0}.hl2 .l b{font-size:14.5px;font-weight:600}.hl2>.hs{min-width:40px;text-align:center}
+.pks2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pkc{background:var(--bg);border-radius:10px;padding:8px 10px;cursor:pointer;min-width:0}
+.pkc b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkc .sub{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkc .hs{background:var(--upbg)}
+.wdm.r{background:var(--upbg)}
+.prs{margin:10px 0 12px;padding-left:22px;line-height:1.9;font-size:14.5px}
+.wt2{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+@media (min-width:1000px){
+  #main.v-pick{max-width:1480px}
+  .pseg{width:300px}
+  .wxt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,.9fr);gap:14px;margin-bottom:14px}.wxt .card{margin:0}
+  .wxs{display:flex;gap:2px;margin:12px 0 10px}.wxs>div{min-width:54px;padding:6px 0;text-align:center;font-size:12px;background:var(--bg);color:var(--sub)}
+  .wxs>div:first-child{border-radius:9px 0 0 9px}.wxs>div:last-child{border-radius:0 9px 9px 0}.wxs b{display:block;font-size:19px;line-height:1.2}
+  .wxs .tail{background:var(--upbg);color:var(--up)}.wxs .head{background:var(--downbg);color:var(--down)}
+  .wxt .pks2{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .wxm{display:grid;grid-template-columns:minmax(470px,.85fr) minmax(0,1.15fr);gap:14px;align-items:start}
+  .wxm>.card{margin-bottom:14px}.wxl .tabsm{margin:0 0 8px}
+  .wxc{max-height:calc(100vh - 150px);overflow:auto;margin:0 -14px -14px;padding:0 14px 8px}
+  .wxd{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
+  .wxh{display:flex;align-items:flex-start;gap:16px;margin-bottom:10px}.wxk{margin-left:auto;display:flex;gap:22px;text-align:right}.wxk b{display:block;font-size:17px}
+  .wt2 th{position:sticky;top:0;z-index:1;background:var(--card);font-size:12px;color:var(--sub);padding:6px 8px;border-bottom:1px solid var(--line);border-top:0}
+  .wxd .wt2 th{top:-14px}
+  .wt2 td{padding:8px;border-top:0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  .wt2 th:first-child,.wt2 td:first-child{text-align:left}.wt2 .ct{text-align:center}.wt2 td b{font-weight:600}
+  .wt2 tbody tr{cursor:pointer}.wt2 tbody tr:hover{background:var(--bg)}.wt2 tr.sel,.wt2 tr.sel:hover{background:var(--pri2)}
+  .wt2 .bar2 i{display:inline-block;height:8px;border-radius:2px;margin-right:8px;vertical-align:1px;background:var(--line)}.wt2 .bar2 i.up{background:var(--up)}.wt2 .bar2 i.down{background:var(--down)}
+  .wt2 .bar2 i{opacity:.55}.wt2 .bar2>span{display:inline-block;min-width:58px}#wxi .bar2>span{min-width:44px}#wxi td,#wxi th{padding-left:6px;padding-right:6px}.wt2 .hot{background:var(--bg);font-weight:600}.wt2 tr:hover .hot{background:transparent}
+  .pkl{display:grid;grid-template-columns:178px minmax(0,1fr);gap:14px;align-items:start}
+  .pkside{position:sticky;top:76px}.pkside .tabsm{margin:0 0 12px}
+  .pkside #pks{flex-direction:column;background:var(--card);border-radius:14px;padding:8px}.pkside #pks button{background:none;text-align:left;font-size:14px;padding:8px 10px}.pkside #pks button.on{background:var(--pri2)}
+  .pkside #pkf{background:var(--card);border-radius:14px;padding:10px}.pkside #pkf span{flex-basis:100%;height:0;width:auto!important}
+  .pkw{overflow-x:auto}.pkw .wt2{font-size:13.5px}.pkw .wt2 td,.pkw .wt2 th{padding:7px 6px}
+  .how{margin-top:0}
+  .hcs{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+  /* 自選：左邊看盤表、右邊體檢 */
+  .wlg{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);gap:14px;align-items:start}.wlg #wl{grid-column:1;grid-row:1}.wlg #hslw{grid-column:2;grid-row:1}
+  .wlg #hslw:empty{display:none}
+  .wt.w5{grid-template-columns:minmax(0,1.3fr) repeat(4,minmax(0,1fr)) minmax(0,.9fr)}
+  .wt.w5.rw{padding:6px 0}.wt.w5.rw>div:first-child{display:flex;align-items:baseline;gap:8px}.wt.w5 .nm2{order:2}.wt.w5 .cd{font-size:14px;color:var(--tx)}
+  .wt.w5.rw:hover{background:var(--bg)}
+  .pr{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;max-width:980px;margin:24px auto;align-items:start}.pr .card{padding:22px}
+}
 #installHint{position:fixed;z-index:35;left:12px;right:12px;bottom:calc(var(--nav) + env(safe-area-inset-bottom,0px) + 12px);margin:0;box-shadow:0 4px 20px #0002}
 #installHint .btns{justify-content:flex-end;margin-top:8px}
 @media (min-width:1000px),(display-mode:standalone){#installHint{display:none}}
@@ -601,11 +660,16 @@ function pairScreen(msg){
   $('#btnBack').hidden = true;
   $('#main').className = '';
   $('#ttl').textContent = 'Atlas';
-  $('#main').innerHTML = `<div class="card"><h3>🔐 第一次使用：配對這支手機</h3>
+  $('#main').innerHTML = `<div class="pr"><div class="card"><h3>🔐 看自己的持股和自選</h3>
     ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
-    <p class="sub">把「配對連結」整串貼在下面（Claude 給你的那條 https://…/atlas/#u=…&k=…），按配對。配對資料只存在這支手機。</p>
-    <textarea id="pl" rows="4" style="width:100%;font-size:14px" placeholder="https://k6107055.github.io/stock-screener/atlas/#u=…&k=…"></textarea>
-    <button class="btn" id="pb" style="width:100%;margin-top:10px">配對</button></div>`;
+    <div class="sub" style="font-size:14px;line-height:1.7">裡面有你的持股，所以每台裝置第一次要用「配對連結」確認是你本人，之後就不用再輸入。</div>
+    <ol class="prs"><li>在已經能用的手機打開 Atlas，按右上角 <b>⚙️</b></li><li>按「<b>複製配對連結</b>」，傳給自己（例如 LINE Keep 筆記）</li><li>在這台貼到下面，按「配對」</li></ol>
+    <textarea id="pl" rows="3" aria-label="配對連結" style="font-size:14px" placeholder="https://k6107055.github.io/stock-screener/atlas/#u=…&k=…"></textarea>
+    <button class="btn" id="pb" style="width:100%;margin-top:10px">配對</button>
+    <div class="sub" style="margin-top:10px">⚠️ 這條連結等於你的鑰匙，不要傳給別人。</div></div>
+    <div class="card"><h3>🧭 不配對也能看</h3><div class="sub" style="font-size:14px;line-height:1.7">順風產業和 8 分體檢用的都是公開資料，任何電腦打開就能看，也不用登入優分析。</div>
+    <button class="btn g" id="pw" style="width:100%;margin-top:12px">看順風產業 ›</button></div></div>`;
+  $('#pw').onclick = () => { SUB.pkt = 'wind'; saveSub(); go('pick', undefined, {tab: true}); };
   $('#pb').onclick = async () => {
     const c = readPair($('#pl').value.trim());
     if (!c) return toast('連結格式不對，請整串貼上', 3000);
@@ -975,7 +1039,7 @@ function holdHtml(){
     <div class="tabsm" id="hcs" style="margin-top:10px">${[['rt', '即時'], ['rng', '區間漲幅'], ['hold', '持有']].map(([k, t]) => `<button data-k="${k}" class="${set === k ? 'on' : ''}">${t}</button>`).join('')}
       <span class="sub" style="margin-left:auto;align-self:center">${open ? '🟢 盤中・5 秒更新' : '已收盤'}${RTQ ? ' ' + esc(RTQ.at) : ''}</span></div>
     <div class="ht hd"><button data-s="name" style="text-align:left">庫存股 ${srt.k === 'name' ? '' : ''}</button>${cols.map(([k, t]) => `<button data-s="${k}" class="${srt.k === k ? 'on' : ''}">${t}${srt.k === k ? (srt.d < 0 ? ' ▼' : ' ▲') : ' ⇅'}</button>`).join('')}</div>
-    ${rows.map(x => `<div class="ht rw" data-code="${esc(x.code)}"><div><div class="nm2">${esc(x.name || sname(x.code))}</div><div class="cd">${esc(x.code)}</div></div>${cols.map(([k]) => `<div class="c">${cellHtml(k, x)}</div>`).join('')}</div>`).join('')}
+    ${rows.map(x => `<div class="ht rw" data-code="${esc(x.code)}"><div><div class="nm2">${esc(x.name || sname(x.code))}</div><div class="cd">${esc(x.code)} ${hsTag(x.code)}</div></div>${cols.map(([k]) => `<div class="c">${cellHtml(k, x)}</div>`).join('')}</div>`).join('')}
     ${m.warn.map(w => `<div class="err">⚠️ ${esc(w)}</div>`).join('')}
     ${set === 'rng' && !HP ? '<div class="sub" style="margin-top:6px">區間漲幅讀取中…</div>' : ''}
     ${set === 'hold' ? `<div class="sub" style="margin-top:6px">已實現損益（累計）<span class="m">${money(m.realized)}</span>・股利（累計）<span class="m">${money(m.divs)}</span></div>` : ''}</div>`;
@@ -1017,7 +1081,7 @@ function homeHtml(F, I, stale, pfError, infoError){
     const errors = [pfError, infoError].filter(Boolean).map(esc).join('<br>');
     h += `<div class="err">${errors}${(pfError && F.pf) || (infoError && I.rep) ? '<br>保留上次資料' : ''} <button class="btn sm" id="homeRetry">重試</button></div>`;
   }
-  if (F.pf || !pfError) h += `<div id="hwrap">${holdHtml()}</div>`;
+  if (F.pf || !pfError) h += `<div id="hwrap">${holdHtml()}</div><div id="hslh"></div>`;
   if (I.est || I.ind || I.rep){
     const my = {}; pf.hold.forEach(x => my[x.code] = 1); (LISTS ? LISTS.lists : []).forEach(l => l.codes.forEach(c => my[c] = my[c] || 2));
     const myRep = rep.filter(r => my[r.code]).slice(0, 4), mine = est.mine || [];
@@ -1062,6 +1126,8 @@ const estRow = x => `<div class="row" data-est="${esc(x.code)}"><div class="l"><
 const artHtml = (a, wd) => `<div class="art">${wd ? '<span class="sub">' + ymd8(a.d) + '</span> ' : ''}<span class="tag">${esc(a.cat)}</span> <a href="${safeHref(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a><p>${esc(a.sum)}</p></div>`;
 const repRow = r => `<div class="row"><div class="l"><a class="nm" href="${safeHref(r.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:var(--tx)">${cn(r.code, r.sname)}</a><div class="sub">${esc(r.name)}</div></div><div class="r sub">${esc(r.d)}<br><button class="btn sm g" data-code="${esc(r.code)}">個股頁</button></div></div>`;
 function bindHome(){
+  const hl = () => paintHsl($('#hslh'), ((HOMEF && HOMEF.pf && HOMEF.pf.hold) || []).map(x => x.code), true);
+  if (HSD) hl(); else loadHS().then(() => { if (VIEW === 'home' && HSD && $('#hslh')){ hl(); paintHold(); } }).catch(() => {});
   bindCodes($('#main'));
   bindHoldEvents();
   $$('[data-go]').forEach(b => b.onclick = () => { SUB.info = b.dataset.go; go('info'); });
@@ -1070,7 +1136,7 @@ function bindHome(){
 }
 function bindCodes(root){ $$('[data-code]', root).forEach(el => {
   if (!el.__w){ el.__w = 1; el.addEventListener('pointerdown', () => warmStock(el.dataset.code), {passive: true}); }
-  el.onclick = e => { if (e.target.closest('a')) return; e.stopPropagation(); go('stock', el.dataset.code); };
+  el.onclick = e => { if (e.target.closest('a')) return; e.stopPropagation(); if (!paired()) return hsModal(el.dataset.code); go('stock', el.dataset.code); };
 }); bindEst(root); }
 // 法人預估的股票 → 打開「這檔的法人上下修紀錄」
 function bindEst(root){ $$('[data-est]', root || document).forEach(el => el.onclick = e => { if (e.target.closest('a')) return; e.stopPropagation(); go('est', el.dataset.est); }); }
@@ -1225,7 +1291,8 @@ async function vStock(code){
   SUB.code = null;
   const M = $('#main');
   M.innerHTML = `<div id="hidx">${idxHtml()}</div><div class="search"><input id="q" type="search" aria-label="搜尋股號或股名" enterkeyhint="search" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔍 搜尋股號／股名，按 ＋ 加進目前清單" autocomplete="off"><div class="sugg" id="sugg" hidden></div></div>
-    <div class="ltabs" id="ltabs"></div><div id="wl">${LISTS ? '' : loading()}</div>`;
+    <div class="ltabs" id="ltabs"></div><div class="wlg"><div id="hslw"></div><div id="wl">${LISTS ? '' : loading()}</div></div>`;
+  loadHS().then(() => { if (VIEW === 'stock' && !SUB.code && LISTS && $('#wl') && !EDIT) paintLists(); }).catch(() => {});
   if (LISTS) paintLists();
   smap().then(map => bindSearch(map));
   if (!paired()){
@@ -1255,6 +1322,7 @@ async function pollLists(){
   if (Date.now() - (pollLists.saved || 0) > 30000){ pollLists.saved = Date.now(); ls.set('lists', LISTS); }   // 存手機 30 秒一次就好
 }
 // ====================== v2.34 自選清單看盤表：點表頭排序（▼大到小 → ▲小到大 → 原本順序）、即時／區間漲幅兩組欄位 ======================
+const wlCols = set => WCOLS[set].concat(WIDE() ? [['s', '8 分體檢']] : []);   // 電腦版多一欄，可以照分數排序
 const WCOLS = {rt: [['p', '股價'], ['chg', '漲跌'], ['c', '漲跌%'], ['v', '量(張)']], rng: [['p', '股價'], ['r5', '近5日'], ['r20', '近20日'], ['rY', '今年']]};
 const RNG = {};   // 代號 → {d: 日期, c5, c20, cY}（用預抓好的 K 線算，一天算一次）
 async function rngBase(c){
@@ -1282,6 +1350,7 @@ function wlVal(c, k){
   if (k === 'c') return x.y && p != null ? r2f((p / x.y - 1) * 100) : x.c == null ? null : x.c;
   if (k === 'chg') return chgAmt(p, x.c, x.y);
   if (k === 'v') return x.v == null ? null : x.v;
+  if (k === 's') return (hsOf(c) || {}).s;
   return rngPct(c, k, p);
 }
 function wlCell(c, k){
@@ -1290,6 +1359,7 @@ function wlCell(c, k){
   const lim = lu ? ' lu' : ld ? ' ld' : '';
   if (k === 'p') return `<b class="${cls(x.y && x.p != null ? x.p - x.y : x.c)}${lim}">${fpTick(x.p, x.p)}</b>`;
   if (v == null) return '<span class="sub">—</span>';
+  if (k === 's') return hsTag(c);
   if (k === 'chg') return `<span class="${cls(v)} tn">${sgn(v)}${fpTick(v, x.p)}</span>`;   // 公開行情：不用 .m（.m 是金額，隱私模式會遮）
   if (k === 'c') return `<span class="${cls(v)}${lim} tn">${sgn(v)}${fp2(Math.round(v * 100) / 100)}%</span>`;
   if (k === 'v') return `<span class="tn">${fmt(v)}</span>`;
@@ -1303,10 +1373,10 @@ function wlSorted(cur, codes){
     return (va < vb ? -1 : va > vb ? 1 : 0) * st.d; });
 }
 function wlRowsHtml(cur, codes){
-  const set = SUB.wc === 'rng' ? 'rng' : 'rt', cols = WCOLS[set], st = (SUB.ws || {})[cur] || {};
-  const hd = `<div class="ht wt hd${set === 'rng' ? ' r4' : ''}"><button data-ws="code" style="text-align:left" class="${st.k === 'code' ? 'on' : ''}">股票${st.k === 'code' ? `<span class="si" style="margin:0 0 0 2px">${st.d < 0 ? '▼' : '▲'}</span>` : ''}</button>${cols.map(([k, t]) => `<button data-ws="${k}" class="${st.k === k ? 'on' : ''}"><span class="si">${st.k === k ? (st.d < 0 ? '▼' : '▲') : '⇅'}</span>${t}</button>`).join('')}</div>`;
+  const set = SUB.wc === 'rng' ? 'rng' : 'rt', cols = wlCols(set), st = (SUB.ws || {})[cur] || {}, wide = WIDE() ? ' w5' : '';
+  const hd = `<div class="ht wt hd${set === 'rng' ? ' r4' : ''}${wide}"><button data-ws="code" style="text-align:left" class="${st.k === 'code' ? 'on' : ''}">股票${st.k === 'code' ? `<span class="si" style="margin:0 0 0 2px">${st.d < 0 ? '▼' : '▲'}</span>` : ''}</button>${cols.map(([k, t]) => `<button data-ws="${k}" class="${st.k === k ? 'on' : ''}"><span class="si">${st.k === k ? (st.d < 0 ? '▼' : '▲') : '⇅'}</span>${t}</button>`).join('')}</div>`;
   const rows = wlSorted(cur, codes).map(c => { const x = LISTS.info[c] || {};
-    return `<div class="ht wt rw${set === 'rng' ? ' r4' : ''}" data-code="${esc(c)}"><div><div class="nm2">${esc(x.n || sname(c))}</div><div class="cd">${esc(c)}</div></div>${cols.map(([k]) => `<div class="c">${wlCell(c, k)}</div>`).join('')}</div>`; }).join('');
+    return `<div class="ht wt rw${set === 'rng' ? ' r4' : ''}${wide}" data-code="${esc(c)}"><div><div class="nm2">${esc(x.n || sname(c))}</div><div class="cd">${esc(c)}${wide ? '' : ' ' + hsTag(c)}</div></div>${cols.map(([k]) => `<div class="c">${wlCell(c, k)}</div>`).join('')}</div>`; }).join('');
   return hd + rows;
 }
 function paintWlRows(moved){
@@ -1347,6 +1417,7 @@ function paintLists(){
     ${(EDIT && editable ? codes.map(row).join('') : codes.length ? ' ' : '') || `<div class="empty">${cur === '__hold' ? '記帳 → 股票交易 記一筆買進後就會出現' : '用上面的搜尋框找股票，按 ＋ 加進來'}</div>`}
     ${EDIT && editable && !(L && L.line) ? `<div class="btns" style="margin-top:12px"><button class="btn sm g" id="lrn">改清單名稱</button><button class="btn sm red" id="ldel">刪除這個清單</button></div>` : ''}
     ${L && L.line ? '<div class="sub" style="margin-top:8px">這個清單和 LINE 股票檔案小幫手、選股網站共用</div>' : ''}</div>`;
+  paintHsl($('#hslw'), codes, cur === '__hold');
   if (!EDIT){ bindWlTable(cur, codes); $$('#wcs button').forEach(b => b.onclick = () => { SUB.wc = b.dataset.k; saveSub(); paintLists(); });
     if (SUB.wc === 'rng') loadRng(codes);
     if (codes.length) prefetchWlK(codes, 24); }
@@ -1486,12 +1557,14 @@ function renderStock(code, d, stale){
   let h = '';
   (d.errs || []).forEach(e => h += `<div class="err">⚠️ ${esc(e)}</div>`);
   h += `<div class="sdl"><div class="card" id="qcard">${quoteHtml(d.q, d)}</div>`;
+  const hsBox = '<div class="card" id="hsc" hidden></div>';   // 手機放報價下面（先收起來）、電腦放右欄最上面，不把 K 線往下擠
+  if (!WIDE()) h += hsBox;
   h += `<div class="card"><div class="tabsm" id="kt">${[['intr', '分時'], ['d', '日K'], ['w', '週K'], ['m', '月K']].map(([k, t]) => `<button data-k="${k}" class="${ktNow() === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="legend" id="klg"></div><div class="chart" id="ck"></div>
     <div id="chipbox"><div class="tabsm" id="cw" style="margin-top:8px"><button data-k="all" class="on">三大法人</button><button data-k="f">外資</button><button data-k="it">投信</button><button data-k="dl">自營</button><button data-k="mg">融資券</button></div>
     <div class="legend" id="clg"></div><div class="chart s" id="cc"></div><div class="sub" id="csrc"></div></div></div>`;
   h += `<div class="card fin" id="fin"><h3>📊 財報</h3><div class="sub">滑到這裡才讀取…</div></div>`;
-  h += `<div class="card" id="repcard"></div></div><div class="sdr">`;
+  h += `<div class="card" id="repcard"></div></div><div class="sdr">${WIDE() ? hsBox : ''}`;
   h += `<div class="card" id="chipcard"><h3>🏦 籌碼統計（張）</h3><div id="csum"><div class="sub">讀取中…</div></div></div>`;
   h += `<div class="card" id="book"><h3>📒 五檔</h3><div class="sub">讀取中…</div></div>`;
   h += `<div id="mycard"></div>`;
@@ -1504,6 +1577,7 @@ function renderStock(code, d, stale){
   paintMe(code);
   if (MORE) renderMore(code);
   paintRep(code);
+  loadHS().then(() => { const el = $('#hsc'); if (!el || SUB.code !== code || !/^[1-9]\d{3}$/.test(code)) return; el.innerHTML = hsCardHtml(code, !WIDE()); el.hidden = false; }).catch(() => {});
   loadCharts().then(() => { if (SUB.code !== code) return; drawMain(code); drawChips(chipOf(code)); }).catch(() => { if (SUB.code === code && $('#ck')) $('#ck').innerHTML = '<div class="empty">圖表載入失敗，按 ↻ 重試</div>'; });
   $$('#kt button').forEach(x => x.onclick = () => { SUB.kt = x.dataset.k; saveSub(); $$('#kt button').forEach(y => y.classList.toggle('on', y === x)); drawMain(code); drawChips(chipOf(code)); });
   if (LIVE && LIVE.q) paintLive(code, true);
@@ -2017,60 +2091,161 @@ function pickCell(k, r){
   return `<b class="${cls(v)}">${sgn(v)}${fmt(v)}</b>`;
 }
 // 選股頁上面的切換：順風產業（預設）／籌碼排行
-const pickSeg = on => `<div class="seg" id="pseg">${[['wind', '順風產業'], ['chip', '籌碼排行']].map(([k, t]) => `<button data-p="${k}" class="${k === on ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const pickSeg = on => `<div class="seg pseg" id="pseg">${[['wind', '順風產業'], ['chip', '籌碼排行']].map(([k, t]) => `<button data-p="${k}" class="${k === on ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const bindPickSeg = () => $$('#pseg button').forEach(b => b.onclick = () => { SUB.pkt = b.dataset.p; saveSub(); vPick(); });
 const myStocks = () => { const my = {}, F = HOMEF || ls.get('homeF', null); ((F && F.pf && F.pf.hold) || []).forEach(x => my[x.code] = 'h'); (LISTS ? LISTS.lists : []).forEach(l => l.codes.forEach(c => my[c] = my[c] || 'w')); return my; };
 const myTag = k => k === 'h' ? ' <span class="tag h">持股</span>' : k === 'w' ? ' <span class="tag w">自選</span>' : '';
 
+// ====================== v2.41 8 分體檢（GitHub 每天算好 score.json，算法在 health/health.py，跟優分析決策台同一套）======================
+const HS_BUY = 7, HS_SELL = 4;
+let HSD = null, WDD = null;   // 分數、產業（代號 → 產業）
+async function loadHS(){
+  const [a, b] = await Promise.allSettled([ghx('score-data', 'score.json', 1800000), gh('theme.json', 1800000)]);
+  if (a.status === 'fulfilled' && a.value && a.value.r && (!HSD || HSD.j !== a.value)){ const j = a.value, m = {}; for (const c in j.r){ const o = m[c] = {}; j.cols.forEach((k, i) => o[k] = j.r[c][i]); } HSD = {j, d: j.d, m}; }
+  if (b.status === 'fulfilled' && b.value && b.value.th && (!WDD || WDD.j !== b.value)){ const m = {}; b.value.th.forEach(x => x.m.forEach(q => { m[q[0]] = x; if (q[1]) rankNames.set(q[0], q[1]); })); WDD = {j: b.value, m}; }
+  return HSD;
+}
+const hsOf = c => (HSD && HSD.m[c]) || null;
+const wdOf = c => (WDD && WDD.m[c]) || null;
+const WD_N = {tail: ['順風', 'up'], side: ['普通', 'flat'], head: ['逆風', 'down']};
+// 結論跟決策台一樣。持股：4 分以下賣。沒持有：7 分以上買；4 分以下或產業逆風先移開；其他繼續觀察
+const hsVer = (c, held) => { const n = (hsOf(c) || {}).s, x = wdOf(c); return n == null ? ['資料不足，不判斷', 'flat'] : held ? (n <= HS_SELL ? ['符合賣出條件', 'down'] : ['續抱', 'up']) : n >= HS_BUY ? ['符合買進條件', 'up'] : n <= HS_SELL || (x && x.w === 'head') ? ['先移開', 'down'] : ['繼續觀察', 'flat']; };
+const hsK = n => n == null ? '' : n >= HS_BUY ? 'g' : n <= HS_SELL ? 'b' : '';
+const hsTag = c => { const o = hsOf(c); return o && o.s != null ? `<span class="hs ${hsK(o.s)}">${o.s} 分</span>` : ''; };
+const wdTag = c => { const x = wdOf(c); return x ? `<span class="pill ${WD_N[x.w][1]} wp">${esc(x.t)}・${WD_N[x.w][0]}</span>` : ''; };
+const hsWhy = c => { const o = hsOf(c); if (!o || o.s == null) return ''; const n = (a, b) => o.parts.slice(a, b).split('1').length - 1; return `生意 ${n(0, 5)}/5・股價 ${n(5, 8)}/3`; };
+const pc0 = v => v == null ? '—' : sgn(v) + fmt(v, Math.abs(v) < 10 ? 1 : 0) + '%';
+function hsConds(o){
+  const q = o.q || '這一季', low = o.hi ? Math.round((1 - o.p / o.hi) * 100) : null;
+  return [['營收成長在加速', `近 3 個月比去年 ${pc0(o.y3)}，近一年 ${pc0(o.y12)}`, '近 3 個月要比近一年快'],
+    ['營收夠強', o.revhi ? `${+o.m.slice(4)} 月營收是兩年來最高` : `近 3 個月比去年 ${pc0(o.y3)}`, '要成長超過 20%，或創兩年新高'],
+    ['產品更好賺', `${q} 毛利率 ${fp(o.gm)}%，去年 ${fp(o.gmY)}%`, '要比去年同季高'],
+    ['本業更好賺', `${q} 營益率 ${fp(o.om)}%，去年 ${fp(o.omY)}%`, '要比去年同季高'],
+    ['庫存沒有堆積', `存貨營收比 ${fp(o.iv)}，去年 ${fp(o.ivY)}`, '要比去年同季低'],
+    ['股價在長期均線上', `收盤 ${fp(o.p)}，10 個月均價 ${fp(o.ma)}`, '要高於均價'],
+    ['離一年高點不遠', low == null ? '資料不足' : low <= 0 ? '就在一年最高' : `比一年高點低 ${low}%`, '要在 15% 以內'],
+    ['創一年新高', `一年最高 ${fp(o.hi)}（月底收盤）`, '要在高點 2% 以內']].map((c, i) => ({n: c[0], v: c[1], need: c[2], ok: o.parts[i] === '1'}));
+}
+// 單檔體檢卡（個股頁、沒配對時的小視窗共用）
+function hsCardHtml(code, fold){
+  const o = hsOf(code), held = myStocks()[code] === 'h';
+  if (!o) return `<h3>🩺 8 分體檢 ${wdTag(code)}</h3><div class="sub">${HSD ? '這檔還沒有分數：可能是 ETF、成交太少，或財報還在補抓中。' : '分數讀不到，請稍後按 ↻ 重試。'}</div>`;
+  const [t, k] = hsVer(code, held), L = hsConds(o), li = c => `<div class="hc ${c.ok ? 'ok' : ''}"><i>${c.ok ? '✓' : '✕'}</i><div><b>${c.n}</b><div class="sub">${esc(c.v)}${c.ok ? '' : `<br>${c.need}`}</div></div></div>`;
+  return `<h3>🩺 8 分體檢 ${wdTag(code)}<span class="sub" style="margin-left:auto;font-weight:400">${esc(mdS(HSD.d))} 收盤</span></h3>
+    <div class="hsv ${k}"><b>${o.s == null ? '—' : o.s}<small>/8</small></b><div><div class="mid">${t}</div><div class="hsb">${[...o.parts].map(x => `<i class="${x === '1' ? 'on' : ''}"></i>`).join('')}</div></div></div>
+    ${fold ? `<details class="wg hsf"><summary><h3>看 8 個條件</h3></summary>` : ''}<div class="hcs"><div><div class="sub hch">公司生意</div>${L.slice(0, 5).map(li).join('')}</div><div><div class="sub hch">股價</div>${L.slice(5).map(li).join('')}
+      <div class="sub" style="margin-top:8px;line-height:1.6">${held ? '4 分以下符合賣出條件' : '7 分以上符合買進條件；4 分以下或產業逆風先移開'}。每個月底看一次就好。單檔 3 個月後上漲的機率約五成，要分散，不要押一檔。</div></div></div>${fold ? '</details>' : ''}`;
+}
+function hsModal(code){ modal(code + ' ' + sname(code), hsCardHtml(code)); }
+// 一群股票的體檢總表（自選、庫存）
+function hsListHtml(codes, held, open){
+  const G = [[], [], [], []], my = held ? {} : myStocks();
+  codes.filter(c => /^[1-9]\d{3}$/.test(c)).forEach(c => { G[{'資料不足，不判斷': 3, '續抱': 1, '符合買進條件': 1, '繼續觀察': 2}[hsVer(c, held)[0]] || 0].push(c); });
+  if (!(G[0].length + G[1].length + G[2].length + G[3].length)) return '';
+  const by = (a, b) => ((hsOf(b) || {}).s || 0) - ((hsOf(a) || {}).s || 0);
+  const row = c => `<div class="hl2" data-code="${esc(c)}">${hsTag(c) || '<span class="hs">—</span>'}<div class="l"><b>${cn(c)}</b>${my[c] === 'h' ? myTag('h') : ''}<div class="sub">${hsWhy(c) || '還沒有分數'}</div></div>${wdTag(c)}</div>`;
+  const sec = (t, k, L) => L.length ? `<div class="hg ${k}">${t}<span>${L.length} 檔</span></div>${L.sort(by).map(row).join('')}` : '';
+  const N = held ? ['符合賣出條件', '續抱'] : ['先移開', '符合買進條件'];
+  const sum = [[N[1], G[1]], held ? null : ['繼續觀察', G[2]], [N[0], G[0]]].filter(x => x && x[1].length).map(x => `${x[0]} ${x[1].length}`).join('・') || '還沒有分數';
+  return `<details class="card wg hsl"${open ? ' open' : ''}><summary><h3>🩺 體檢 <span class="sub" style="font-weight:400">${sum}</span></h3></summary>
+    ${held ? sec(N[0], 'b', G[0]) + sec(N[1], 'g', G[1]) : sec(N[1], 'g', G[1]) + sec(N[0], 'b', G[0]) + sec('繼續觀察', '', G[2])}${sec('沒有分數', '', G[3])}
+    <div class="sub" style="margin-top:8px">滿分 8 分：7 分以上符合買進條件，${held ? '4 分以下符合賣出條件' : '4 分以下或產業逆風先移開（等變好再加回來）'}。${HSD ? esc(mdS(HSD.d)) + ' 收盤。' : ''}規則算出的結果，不是投資建議。</div></details>`;
+}
+let HSO = {};   // 記住總表是打開還是收起來
+function paintHsl(box, codes, held){
+  if (!box || !HSD) return;
+  const k = held ? 'h' : 'w'; box.innerHTML = hsListHtml(codes, held, HSO[k] == null ? WIDE() : HSO[k]);
+  const d = $('.hsl', box); if (d) d.addEventListener('toggle', () => { HSO[k] = d.open; });
+  bindCodes(box);
+}
+
 // ====================== v2.40 順風產業（GitHub 每天收盤後算好 theme.json，算法在 chips/themes.py，跟優分析決策台同一套）======================
 const WD_S = {in: '法人持續買', turn: '法人剛轉買', fade: '法人買盤變少', flat: '法人沒有明顯方向', out: '法人持續賣'};
 const wdYi = v => `<span class="${cls(v)}">${sgn(v)}${fmt(v, Math.abs(v) < 10 ? 1 : 0)} 億</span>`;
-function wdRow(x, my, of){
-  const mine = x.m.filter(s => my[s[0]]);
-  const was = x.pw && x.pw !== x.w ? (x.w === 'tail' ? '<span class="tag h">本週新進</span>' : x.pw === 'tail' ? '<span class="tag">剛掉出順風</span>' : '') : '';
-  return `<details class="wd" data-t="${esc(x.t)}"><summary><div class="l"><div class="nm">${esc(x.t)}${was}${mine.length ? `<span class="tag w">你有 ${mine.length} 檔</span>` : ''}</div>
+const wdNew = x => x.pw && x.pw !== x.w ? (x.w === 'tail' ? '<span class="tag h">本週新進</span>' : x.pw === 'tail' ? '<span class="tag">剛掉出順風</span>' : '') : '';
+const wdMem = x => x.m.slice().sort((a, b) => { const p = hsOf(a[0]), q = hsOf(b[0]), f = o => o && o.s != null ? o.s : -1; return f(q) - f(p) || (b[4] == null ? -1e9 : b[4]) - (a[4] == null ? -1e9 : a[4]); });
+// 每個順風產業挑分數最高的一檔（7 分以上），避免全押同一個產業
+const wdPicks = T => T.map(x => { const a = x.m.map(q => [q, hsOf(q[0])]).filter(z => z[1] && z[1].s >= HS_BUY).sort((p, q) => q[1].s - p[1].s || (q[1].y3 || 0) - (p[1].y3 || 0))[0]; return a && {x, q: a[0], o: a[1]}; }).filter(Boolean);
+function wdRow(x, my){
+  const mine = x.m.filter(q => my[q[0]]);
+  return `<details class="wd" data-t="${esc(x.t)}"><summary><div class="l"><div class="nm">${esc(x.t)}${wdNew(x)}${mine.length ? `<span class="tag w">你有 ${mine.length} 檔</span>` : ''}</div>
       <div class="sub">${x.no ? `強弱第 ${x.no} 名` : '成交太少，不排名'}・${WD_S[x.s] || ''}</div></div>
       <div class="r"><b class="${cls(x.ab)}">${sgn(x.ab)}${x.ab}%</b><div class="sub">近半年</div></div></summary><div class="wdb"></div></details>`;
 }
 function wdMembers(x, my){
   return `<div class="sub" style="margin:2px 0 4px">法人近 5 日 ${wdYi(x.n5)}・近 20 日 ${wdYi(x.n20)}</div>
     <div class="ht hd"><div>股票</div><div class="c">收盤／今日</div><div class="c">近半年</div><div class="c">法人20日</div></div>
-    ${x.m.map(s => `<div class="ht rw" data-code="${esc(s[0])}"><div><div class="nm2">${esc(s[1])}${myTag(my[s[0]])}</div><div class="cd">${esc(s[0])}・月線${s[6] ? '上' : '下'}</div></div>
-      <div class="c"><b class="${cls(s[3])}">${fp(s[2])}</b><br>${pctC(s[3], true)}</div><div class="c"><b>${pctC(s[4])}</b></div><div class="c">${wdYi(s[5])}</div></div>`).join('')}`;
+    ${wdMem(x).map(q => `<div class="ht rw" data-code="${esc(q[0])}"><div><div class="nm2">${esc(q[1])}${myTag(my[q[0]])}</div><div class="cd">${esc(q[0])} ${hsTag(q[0])}</div></div>
+      <div class="c"><b class="${cls(q[3])}">${fp(q[2])}</b><br>${pctC(q[3], true)}</div><div class="c"><b>${pctC(q[4])}</b></div><div class="c">${wdYi(q[5])}</div></div>`).join('')}`;
 }
+// 電腦版右邊的產業明細
+function wdDetail(x, my){
+  const mx = Math.max(...x.m.map(q => Math.abs(q[4] || 0)), 1);
+  return `<div class="wxh"><div><div class="mid">${esc(x.t)} <span class="pill ${WD_N[x.w][1]}">${WD_N[x.w][0]}</span>${wdNew(x)}</div><div class="sub">${x.no ? `強弱第 ${x.no} 名` : '成交太少，不排名'}・${WD_S[x.s] || ''}</div></div>
+      <div class="wxk"><div><span class="sub">近半年</span><b class="${cls(x.ab)}">${sgn(x.ab)}${x.ab}%</b></div><div><span class="sub">法人 5 日</span><b>${wdYi(x.n5)}</b></div><div><span class="sub">法人 20 日</span><b>${wdYi(x.n20)}</b></div></div></div>
+    <table class="wt2"><thead><tr><th>股票</th><th class="ct">8 分體檢</th><th>收盤</th><th>今日</th><th class="bar2">近半年</th><th>法人 20 日</th><th class="ct">月線</th></tr></thead><tbody>
+    ${wdMem(x).map(q => `<tr data-code="${esc(q[0])}"><td><b>${esc(q[0])} ${esc(q[1])}</b>${myTag(my[q[0]])}</td><td class="ct">${hsTag(q[0]) || '<span class="sub">—</span>'}</td><td class="${cls(q[3])}">${fp(q[2])}</td><td>${pctC(q[3], true)}</td>
+      <td class="bar2"><i class="${cls(q[4])}" style="width:${Math.round(Math.abs(q[4] || 0) / mx * 60)}px"></i>${pctC(q[4])}</td><td>${wdYi(q[5])}</td><td class="ct"><span class="${q[6] ? 'up' : 'down'}">${q[6] ? '上' : '下'}</span></td></tr>`).join('')}</tbody></table>`;
+}
+const wdHow = `<details class="card wg how"><summary><h3>怎麼算的？準嗎？</h3></summary><div class="sub" style="line-height:1.7">
+      <b>順風</b>：近半年強弱排在前 30%、產業自己也在漲、法人沒有持續賣。<br><b>逆風</b>：法人 5 日和 20 日都在賣，或強弱排在後 30%。<br>
+      <b>過去 14 年</b>：之後一個月，順風產業平均比全部產業多 0.87%，逆風少 0.54%。差距不大，而且產業名單是用現在的公司回頭挑的，實際效果要再打折。<br>
+      <b>8 分體檢</b>：公司生意 5 項、股價 3 項，一項 1 分。7 分買、4 分以下賣，2011 到 2026 年回測每年平均賺 14.5%，全部持有是 7.0%；但最大跌幅仍有 30%，也有輸給全部持有的年份。<br>
+      <b>近半年</b>＝近 120 個交易日，除權息不算下跌。法人＝外資＋投信。資料來自證交所、櫃買中心、公開資訊觀測站和 FinMind，收盤後自動更新。</div></details>`;
+const pickChip = z => `<div class="pkc" data-code="${esc(z.q[0])}"><b>${esc(z.q[0])} ${esc(z.q[1])}</b><div class="sub">${hsTag(z.q[0])} ${esc(z.x.t)}</div></div>`;
 async function windView(){
   const M = $('#main');
   M.innerHTML = pickSeg('wind') + `<div id="wdx">${loading('讀取產業強弱…')}</div>`;
   bindPickSeg();
   const box = $('#wdx');
-  let D; try { D = await gh('theme.json', 1800000); if (!D || !D.th) throw new Error('格式不對'); }
-  catch(e){ if (box.isConnected) box.innerHTML = '<div class="card"><div class="empty">產業資料讀不到，請稍後按 ↻ 重試</div></div>'; return; }
+  await loadHS();
   if (!box.isConnected) return;
-  const my = myStocks(), by = w => D.th.filter(x => x.w === w), T = by('tail'), H = by('head'), N = by('side');
-  D.th.forEach(x => x.m.forEach(s => { if (s[1]) rankNames.set(s[0], s[1]); }));
-  const inHead = H.map(x => [x.t, x.m.filter(s => my[s[0]])]).filter(a => a[1].length);
-  const grp = (k, t, L, note, open) => `<details class="card wg" data-g="${k}"${open ? ' open' : ''}><summary><h3>${t} <span class="sub" style="font-weight:400">${L.length} 個</span></h3></summary>${note}${L.map(x => wdRow(x, my, D.of)).join('') || '<div class="empty">目前沒有</div>'}</details>`;
-  box.innerHTML = `<div class="card"><div class="mid">${T.length ? `現在順風的產業有 ${T.length} 個` : '現在沒有順風的產業'}</div>
-      <div class="sub" style="margin-top:4px">${esc(mdS(D.d))} 收盤・${D.of} 個產業裡，${D.env}% 近半年是漲的</div>
-      <div class="verdict">${T.length ? '找新股票先看順風產業，避開逆風產業。這只是縮小範圍，不是買進訊號。' : '沒有產業同時「夠強、自己在漲、法人沒有一直賣」。現在不用急著找新股票。'}</div></div>
-    ${T.length ? grp('tail', '🔴 順風', T, '', true) : ''}
-    ${grp('head', '🟢 逆風（先避開）', H, inHead.length ? `<div class="wdm">你的股票在這裡：${inHead.map(([t, a]) => `${esc(t)}（${a.map(s => cn(s[0], s[1])).join('、')}）`).join('、')}</div>` : '', !T.length || inHead.length > 0)}
-    ${grp('side', '⚪ 普通', N, '', false)}
-    <details class="card wg"><summary><h3>怎麼算的？準嗎？</h3></summary><div class="sub" style="line-height:1.7">
-      <b>順風</b>：近半年強弱排在前 30%、產業自己也在漲、法人沒有持續賣。<br><b>逆風</b>：法人 5 日和 20 日都在賣，或強弱排在後 30%。<br>
-      <b>過去 14 年</b>：之後一個月，順風產業平均比全部產業多 0.87%，逆風少 0.54%。差距不大，而且產業名單是用現在的公司回頭挑的，實際效果要再打折。<br>
-      <b>近半年</b>＝近 120 個交易日，除權息不算下跌。法人＝外資＋投信。資料來自證交所和櫃買中心，收盤後自動更新。</div></details>`;
+  const D = WDD && WDD.j;
+  if (!D){ box.innerHTML = '<div class="card"><div class="empty">產業資料讀不到，請稍後按 ↻ 重試</div></div>'; return; }
+  const my = myStocks(), by = w => D.th.filter(x => x.w === w), T = by('tail'), H = by('head'), N = by('side'), P = wdPicks(T);
+  const has = L => L.map(x => [x.t, x.m.filter(q => my[q[0]])]).filter(a => a[1].length), inHead = has(H), inTail = has(T);
+  const names = L => L.map(([t, a]) => `${esc(t)}（${a.map(q => cn(q[0], q[1])).join('、')}）`).join('、');
+  const title = T.length ? `現在順風的產業有 ${T.length} 個` : '現在沒有順風的產業';
+  const sub = `${esc(mdS(D.d))} 收盤・${D.of} 個產業裡，${D.env}% 近半年是漲的`;
+  const tip = T.length ? '找新股票先看順風產業，避開逆風產業。這只是縮小範圍，不是買進訊號。' : '沒有產業同時「夠強、自己在漲、法人沒有一直賣」。現在不用急著找新股票。';
+  const pickNone = !HSD ? '分數讀不到，請稍後按 ↻ 重試' : T.length ? '順風產業裡目前沒有 7 分以上的股票' : '沒有順風產業，先不挑股票';
   const find = t => D.th.find(x => x.t === t);
+  if (WIDE()){
+    const F = SUB.wdf || 'all', filt = {all: D.th, tail: T, head: H, side: N, mine: D.th.filter(x => x.m.some(q => my[q[0]]))};
+    const ord = {tail: 0, side: 1, head: 2}, mx = Math.max(...D.th.map(x => Math.abs(x.ab)), 1), n = D.th.length;
+    box.innerHTML = `<div class="wxt"><div class="card"><div class="mid">${title}</div><div class="sub">${sub}</div>
+          <div class="wxs">${[['tail', T], ['side', N], ['head', H]].filter(a => a[1].length).map(([k, L]) => `<div class="${k}" style="flex:${L.length / n}"><b>${L.length}</b>${WD_N[k][0]}</div>`).join('')}</div><div class="sub">${tip}</div></div>
+        <div class="card"><h3>先研究這幾檔 <span class="sub" style="font-weight:400">順風產業裡各挑分數最高的</span></h3>${P.length ? `<div class="pks2">${P.slice(0, 8).map(pickChip).join('')}</div>` : `<div class="empty">${pickNone}</div>`}</div>
+        <div class="card"><h3>你的股票在哪裡</h3>${inTail.length || inHead.length ? `${inHead.length ? `<div class="wdm">逆風：${names(inHead)}</div>` : ''}${inTail.length ? `<div class="wdm r">順風：${names(inTail)}</div>` : ''}` : `<div class="sub">${paired() ? '你的持股和自選都不在順風或逆風產業裡。' : '配對這台電腦後，這裡會列出你的持股和自選在哪些產業。'}</div>${paired() ? '' : '<button class="btn sm g" id="wxp" style="margin-top:8px">去配對</button>'}`}</div></div>
+      <div class="wxm"><div class="card wxl"><div class="tabsm" id="wxf">${[['all', '全部'], ['tail', '順風'], ['side', '普通'], ['head', '逆風'], ['mine', '有我的股票']].map(([k, t]) => `<button data-f="${k}" class="${F === k ? 'on' : ''}">${t} ${filt[k].length}</button>`).join('')}</div>
+        <div class="wxc"><table class="wt2" id="wxi"><thead><tr><th>產業</th><th class="ct">風向</th><th class="bar2">近半年</th><th>法人 20 日</th></tr></thead><tbody>${filt[F].slice().sort((a, b) => ord[a.w] - ord[b.w] || (a.no || 999) - (b.no || 999)).map(x => `<tr data-t="${esc(x.t)}"><td><b>${esc(x.t)}</b>${x.m.some(q => my[q[0]]) ? ' <span class="tag w">有你的</span>' : ''}${wdNew(x)}</td><td class="ct"><span class="pill ${WD_N[x.w][1]}">${WD_N[x.w][0]}</span></td>
+          <td class="bar2"><i class="${cls(x.ab)}" style="width:${Math.round(Math.abs(x.ab) / mx * 40)}px"></i><span class="${cls(x.ab)}">${sgn(x.ab)}${x.ab}%</span></td><td>${wdYi(x.n20)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">沒有</td></tr>'}</tbody></table></div></div>
+        <div class="card wxd" id="wxd"></div></div>${wdHow}`;
+    const sel = t => { const x = find(t); if (!x) return; SUB.wds = t; saveSub(); $$('#wxi tr[data-t]').forEach(r => r.classList.toggle('sel', r.dataset.t === t)); const d = $('#wxd'); d.innerHTML = wdDetail(x, my); d.scrollTop = 0; bindCodes(d); };
+    $$('#wxi tr[data-t]').forEach(r => r.onclick = () => sel(r.dataset.t));
+    $$('#wxf button').forEach(b => b.onclick = () => { SUB.wdf = b.dataset.f; saveSub(); windView(); });
+    const g = $('#wxp'); if (g) g.onclick = () => pairScreen();
+    bindCodes($('.wxt'));
+    const f = $$('#wxi tr[data-t]').map(r => r.dataset.t); sel(f.includes(SUB.wds) ? SUB.wds : f[0]);
+    return;
+  }
+  const grp = (k, t, L, note, open) => `<details class="card wg" data-g="${k}"${open ? ' open' : ''}><summary><h3>${t} <span class="sub" style="font-weight:400">${L.length} 個</span></h3></summary>${note}${L.map(x => wdRow(x, my)).join('') || '<div class="empty">目前沒有</div>'}</details>`;
+  box.innerHTML = `<div class="card"><div class="mid">${title}</div><div class="sub" style="margin-top:4px">${sub}</div><div class="verdict">${tip}</div></div>
+    ${T.length ? `<div class="card"><h3>先研究這幾檔</h3>${P.length ? `<div class="pks2">${P.slice(0, 6).map(pickChip).join('')}</div><div class="sub" style="margin-top:8px">每個順風產業挑分數最高的一檔，避免全押同一個產業。</div>` : `<div class="sub">${pickNone}</div>`}</div>` : ''}
+    ${T.length ? grp('tail', '🔴 順風', T, '', true) : ''}
+    ${grp('head', '🟢 逆風（先避開）', H, inHead.length ? `<div class="wdm">你的股票在這裡：${names(inHead)}</div>` : '', !T.length || inHead.length > 0)}
+    ${grp('side', '⚪ 普通', N, '', false)}${wdHow}`;
+  bindCodes($('.pks2', box) || document.createElement('div'));
   $$('.wd', box).forEach(d => d.addEventListener('toggle', () => { const b = $('.wdb', d); if (!d.open || b.innerHTML) return; b.innerHTML = wdMembers(find(d.dataset.t), my); bindCodes(b); }));
 }
 async function vPick(){
   if ((SUB.pkt || 'wind') === 'wind') return windView();
   const M = $('#main');
   const cur = SUB.pk || 'fs', mkt = SUB.pm || 'all', minV = SUB.pv == null ? 500 : SUB.pv;
-  M.innerHTML = `${pickSeg('chip')}<div class="tabsm" style="flex-wrap:wrap" id="pks">${PRESETS.map(p => `<button data-k="${p[0]}" class="${p[0] === cur ? 'on' : ''}">${p[1]}</button>`).join('')}</div>
+  M.innerHTML = `${pickSeg('chip')}<div class="pkl"><div class="pkside"><div class="tabsm" style="flex-wrap:wrap" id="pks">${PRESETS.map(p => `<button data-k="${p[0]}" class="${p[0] === cur ? 'on' : ''}">${p[1]}</button>`).join('')}</div>
     <div class="tabsm" id="pkf">${[['all', '全部'], ['TWSE', '上市'], ['TPEX', '上櫃']].map(([k, t]) => `<button data-m="${k}" class="${mkt === k ? 'on' : ''}">${t}</button>`).join('')}
-      <span style="width:8px"></span>${[0, 500, 2000].map(n => `<button data-v="${n}" class="${minV === n ? 'on' : ''}">${n ? '量≥' + fmt(n) : '不限量'}</button>`).join('')}</div>
-    <div id="pkb">${loading('讀取全市場籌碼…')}</div>`;
+      <span style="width:8px"></span>${[0, 500, 2000].map(n => `<button data-v="${n}" class="${minV === n ? 'on' : ''}">${n ? '量≥' + fmt(n) : '不限量'}</button>`).join('')}</div></div>
+    <div id="pkb">${loading('讀取全市場籌碼…')}</div></div>`;
   bindPickSeg();
   const box = $('#pkb');
   $$('#pks button').forEach(b => b.onclick = () => { SUB.pk = b.dataset.k; saveSub(); vPick(); });
@@ -2086,6 +2261,14 @@ async function vPick(){
   const P = PRESETS.find(p => p[0] === cur) || PRESETS[0];
   const my = myStocks();
   const list = rows.filter(r => (mkt === 'all' || r.mkt === mkt) && (r.vol || 0) >= minV && P[2](r)).sort(P[3]);
+  if (WIDE()){
+    await loadHS(); if (!box.isConnected) return;
+    const A = [['close', '收盤'], ['chgPct', '今日'], ['f1', '外資'], ['t1', '投信'], ['f5', '外資 5 日'], ['t5', '投信 5 日'], ['fStreak', '外資連續'], ['tStreak', '投信連續'], ['inst20Pct', '法人佔量'], ['volRatio', '量比'], ['ret20', '近 20 日']], hot = P[4].map(c => c[0]);
+    const td = (k, r) => k === 'close' ? `<b class="${cls(r.chgPct)}">${fp(r.close)}</b>` : k === 'chgPct' ? pctC(r.chgPct, true) : pickCell(k, r).replace(/<\/?b>/g, '');
+    box.innerHTML = `<div class="card pkw"><div class="sub" style="margin-bottom:6px">${esc(R.d)} 收盤・${esc(P[1])}・符合 ${list.length} 檔${list.length > 80 ? '（顯示前 80）' : ''}・單位：張。資料來自證交所、櫃買中心，約 16:45、21:45 更新。</div>
+      ${list.length ? `<table class="wt2"><thead><tr><th>股票</th><th class="ct">8 分體檢</th>${A.map(([k, t]) => `<th class="${hot.includes(k) ? 'hot' : ''}">${t}</th>`).join('')}</tr></thead><tbody>${list.slice(0, 80).map(r => `<tr data-code="${esc(r.code)}"><td><b>${esc(r.code)} ${esc(r.name)}</b>${myTag(my[r.code])}</td><td class="ct">${hsTag(r.code) || '<span class="sub">—</span>'}</td>${A.map(([k]) => `<td class="${hot.includes(k) ? 'hot' : ''}">${td(k, r)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<div class="empty">今天沒有符合的股票</div>'}</div>`;
+    bindCodes(box); return;
+  }
   box.innerHTML = `<div class="card pk"><div class="sub" style="margin-bottom:4px">${esc(R.d)} 收盤・符合 ${list.length} 檔${list.length > 80 ? '（顯示前 80）' : ''}・單位：張</div>
     <div class="ht hd"><div>股票</div><div class="c">收盤／漲跌</div>${P[4].map(c => `<div class="c">${c[1]}</div>`).join('')}</div>
     ${list.slice(0, 80).map(r => `<div class="ht rw" data-code="${esc(r.code)}"><div><div class="nm2">${esc(r.name)}${myTag(my[r.code])}</div><div class="cd">${esc(r.code)}${r.mkt === 'TPEX' ? '・櫃' : ''}</div></div>
@@ -2810,7 +2993,7 @@ document.addEventListener('keydown', e => {
   let i = ids.indexOf(HSEL); i = i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
   hubSel(ids[i]);
 });
-window.matchMedia('(min-width:1000px)').addEventListener('change', () => { if (VIEW === 'info') go('info', undefined, {same: true}); });
+window.matchMedia('(min-width:1000px)').addEventListener('change', () => { if (VIEW === 'info' || VIEW === 'pick' || VIEW === 'home' || (VIEW === 'stock' && !SUB.code)) go(VIEW, undefined, {same: true}); });
 
 function hashRoute(){
   const h = location.hash || '';
@@ -2818,6 +3001,7 @@ function hashRoute(){
   if ((m = h.match(/^#n=([\w-]+)(?:&t=(\d+))?/))){ NOTE_T = m[2] ? +m[2] : 0; try { history.replaceState(null, '', location.pathname); } catch(e){} go('note', m[1]); return true; }
   if ((m = h.match(/^#s=([\w]+)/))){ try { history.replaceState(null, '', location.pathname); } catch(e){} go('stock', m[1].toUpperCase()); return true; }
   if ((m = h.match(/^#th=([\w]+)/))){ try { history.replaceState(null, '', location.pathname); } catch(e){} HOPEN = m[1].toUpperCase(); SUB.info = 'th'; go('info', undefined, {tab: true}); return true; }
+  if (/^#wind\b/.test(h)){ try { history.replaceState(null, '', location.pathname); } catch(e){} SUB.pkt = 'wind'; go('pick', undefined, {tab: true}); return true; }
   if (h === '#media'){ try { history.replaceState(null, '', location.pathname); } catch(e){} SUB.info = 'media'; go('info', undefined, {tab: true}); return true; }
   return false;
 }
@@ -3164,6 +3348,9 @@ async function openSettings(){
   SET = s.set; ls.set('set', SET);
   modal('設定', `
     <h3 style="margin:8px 0 6px">✅ 還有什麼沒做</h3><div id="stChk">${loading('檢查中…')}</div>
+    <h3 style="margin:18px 0 0">💻 在另一台裝置使用 Atlas</h3>
+    <div class="sub">複製配對連結，傳給自己（例如 LINE Keep 筆記），在另一台打開 Atlas 貼上。這條連結等於你的鑰匙，不要傳給別人。</div>
+    <button class="btn g" id="cpl" style="width:100%;margin-top:8px">📋 複製配對連結</button><div id="cplx"></div>
     <h3 style="margin:18px 0 0">🔗 LINE 股票檔案小幫手</h3>
     <div class="sub">連結後才能一鍵做報告、看券商明細和小助理。最簡單：在 LINE 傳「連結Atlas」給小幫手 → 拷貝它回的連結 → 按下面按鈕。</div>
     <button class="btn" id="spl" style="width:100%;margin-top:8px">📋 貼上小幫手連結</button>
@@ -3183,6 +3370,12 @@ async function openSettings(){
     <div class="sub" style="margin-top:16px">${s.dataUrl ? `📄 <a href="${safeHref(s.dataUrl)}" target="_blank" rel="noopener noreferrer">打開記帳資料試算表</a>（可以直接在裡面改）<br>` : ''}
     排程：${s.triggers.length ? esc(s.triggers.join('、')) : '<b>還沒建立</b> <button class="btn sm g" id="sinit">建立</button>'}<br>版本 ${esc(s.ver)}</div>`, (m, close) => {
     mediaSettings($('#msx', m));
+    $('#cpl', m).onclick = async () => {
+      if (!CFG) return toast('這台還沒配對');
+      const u = location.origin + location.pathname + '#u=' + encodeURIComponent(CFG.u) + '&k=' + CFG.k;
+      try { await navigator.clipboard.writeText(u); toast('✅ 已複製，傳給自己後在另一台貼上', 3500); }
+      catch(e){ $('#cplx', m).innerHTML = `<textarea rows="3" readonly style="font-size:13px;margin-top:8px">${esc(u)}</textarea><div class="sub">長按上面全選、拷貝</div>`; }
+    };
     $('#spl', m).onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch(e){ return linkGuide(); } const c = parseBotLink(t); if (!c) return linkGuide();
       try { await saveBotLink(c); close(); openSettings(); } catch(e){ toast('❌ ' + e.message, 4500); } };
     call('setupStatus').then(st => { const el = $('#stChk', m); if (!el) return;
@@ -3237,7 +3430,9 @@ async function openSettings(){
   paint();
 })();
 applyPriv();
+function prefetchPub(){ if (paired()) setTimeout(prefetchAll, 2500); }
 (function boot(){
+  if (/^#wind\b/.test(location.hash)){ try { history.replaceState(null, '', location.pathname); } catch(e){} SUB.pkt = 'wind'; saveSub(); setTimeout(prefetchPub, 0); return go('pick', undefined, {tab: true}); }
   if (!CFG && !window.__testApi) return pairScreen();
   const bl = parseBotLink(location.href);
   if (bl){ try { history.replaceState(null, '', location.pathname); } catch(e){} saveBotLink(bl).catch(e => toast('❌ 連結小幫手失敗：' + e.message, 4500)); }
