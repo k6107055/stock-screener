@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         優分析決策台
 // @namespace    uanalyze-decision-desk
-// @version      2.0.0
+// @version      2.0.1
 // @description  打開就知道今天要做什麼：該不該賣、法人的錢往哪個族群、能不能買、買多少
 // @match        https://pro.uanalyze.com.tw/lab/dashboard/*
 // @run-at       document-start
@@ -500,7 +500,7 @@ body.dark #udx{--bg:#1d1d1f;--card:#29292c;--ink:#f1f1f3;--mut:#b0b0b8;--mut2:#7
     if (!S.theme || !F.themes.some(t => t.t === S.theme)) S.theme = (I[0] || F.themes[0]).t;
     const t = F.themes.find(x => x.t === S.theme), M = TH[t.t].filter(c => F.stk[c]).map(c => ({ c, k: F.stk[c], w: wind(c), o: S.data[c] && S.data[c].f ? S.data[c].f.s : (st.last[c] && String(st.last[c][0]) === String(today()) ? st.last[c][2] : undefined) })).sort((a, b) => (b.k[6] * b.k[7]) - (a.k[6] * a.k[7]));
     const ORD = { in: 0, turn: 1, flat: 2, fade: 3, out: 4 }, all = [...F.themes].sort((a, b) => ORD[a.s] - ORD[b.s] || b.a20 - a.a20), nm = a => a.map(x => x.t).join('、');
-    const tell = { in: '近 5 日和近 20 日法人都在買。測試期間，這種族群之後 20 天平均比大盤多約 2%，是各狀態裡最好的。', turn: '這週法人才開始買，近 20 日還沒累積。先觀察，不急著追。', fade: '之前有買，但這週停手。已經持有的要留意，不要新買。', flat: '法人沒有明顯方向。', out: '近 5 日和近 20 日法人都在賣。反彈時也不要急著接。' };
+    const tell = { in: '近 5 日和近 20 日法人都在買。但 14 年回測裡，這種族群之後 20 天只比平均多 0.3%，不能單靠這點買進。', turn: '這週法人才開始買，近 20 日還沒累積。先觀察，不急著追。', fade: '之前有買，但這週停手。已經持有的要留意，不要新買。', flat: '法人沒有明顯方向。', out: '近 5 日和近 20 日法人都在賣。14 年裡有 12 年，這種族群之後的表現比平均差，先避開。' };
     body.innerHTML = `<div class="hd"><h1>法人的錢流向${I.length ? nm(I.slice(0, 3)) : '不明顯'}</h1><span class="mut sm">到 ${F.d.slice(5).replace('-', '/')} 收盤</span></div>
 <p class="mut" style="margin-bottom:12px">${O.length ? `正離開${nm(O.slice(0, 3))}。` : ''}${N.length ? `這週新轉為流入：${nm(N.slice(0, 4))}。` : ''}${X.length ? `這週退出流入名單：${nm(X.slice(0, 4))}。` : ''}</p>
 <div class="row r5"><div class="card"><h2>48 個族群的位置　<span class="mut" style="font-weight:400">越往右上，法人買得越久越積極；圓越大，成交越多。點圓看成分股</span></h2>${quad(F, S.theme)}<p class="sm mut" style="margin-top:6px">「法人」是外資加投信。成交金額太小的族群不顯示在圖上，下方表格有全部。</p></div>
@@ -605,7 +605,7 @@ ${s == null ? '' : `<p style="margin-top:12px">過去同樣 ${s} 分的股票，
     const tbl = a => `<div class="tw"><table><thead><tr><th>股票</th><th class="l">族群</th><th class="l">資金</th><th>分數</th><th class="l">8 項條件</th><th>現價</th><th>近 3 月營收年增</th><th>毛利率年增</th><th>距一年高點</th><th>市值（億）</th></tr></thead><tbody>${a.map(h => `<tr class="go" data-code="${esc(h[0])}"><td><b>${esc(h[0])} ${esc(h[1])}</b></td><td class="l mut">${T_OF[h[0]] || esc(String(h[2] || '').split('、')[0])}</td><td class="l">${windTag(h[0]) || '—'}</td><td><b>${h[3]}</b></td><td class="l">${dots({ s: h[3], parts: [...h[4]].map(Number) })}</td><td>${price(h[5])}</td><td class="${cls(h[6])}">${pct(h[6])}</td><td class="${cls(h[7])}">${h[7] == null ? '—' : (h[7] > 0 ? '+' : '−') + Math.abs(h[7]).toFixed(1)}</td><td>${pct(h[8])}</td><td>${h[9] ? money(h[9]) : '—'}${h[9] && h[9] < 30 ? '（小）' : ''}</td></tr>`).join('')}</tbody></table></div>`;
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><p class="vd">${q ? `已檢查 ${q.done} 檔，${B0.length} 檔符合買進條件，${TW.length} 檔順風` : '從全市場找符合買進條件的股票'}</p><p class="mut">先用月營收年增超過 20% 且正在加速，篩出${P ? ` ${P.list.length} 檔` : '候選'}，再逐檔算 8 項條件。法人的錢正在流入的族群、創高的股票先算，所以先掃的命中率較高。</p>
 <p style="display:flex;gap:10px;align-items:center;margin-top:10px">${run ? '<button class="ghost" data-stop>停止</button>' : `<button class="pri" data-scan ${q && P && q.done >= P.list.length ? 'disabled' : ''}>${q && q.done ? '再掃 100 檔' : '開始掃描 100 檔'}</button>`}<span class="mut sm">${run ? '掃描中，可以先切到其他分頁' : '100 檔約需 1 分鐘，結果保留到今天結束'}</span></p>${S.scanErr ? `<p class="dn">${esc(S.scanErr)}</p>` : ''}</div>
-${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7 分以上，而且順風</h2>${tbl(TW)}<p class="sm mut" style="margin-top:8px">順風代表族群持續流入、法人也在買這一檔、股價在月線上。</p></div>` : ''}${B.length ? `<div class="card" style="margin-bottom:12px"><h2>7 分以上，但沒有順風</h2>${tbl(B)}<p class="sm mut" style="margin-top:8px">這是候選名單，不是買進順序。單檔 3 個月上漲機率約五成，要靠分散到 10 檔以上、並在掉到 4 分時賣出。</p></div>` : ''}${W.length ? `<div class="card"><h2>只差一項（6 分）</h2>${tbl(W)}</div>` : ''}`;
+${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7 分以上，而且順風</h2>${tbl(TW)}<p class="sm mut" style="margin-top:8px">順風代表族群持續流入、法人也在買這一檔、股價在月線上。它沒有通過 14 年回測，只當參考。</p></div>` : ''}${B.length ? `<div class="card" style="margin-bottom:12px"><h2>7 分以上，但沒有順風</h2>${tbl(B)}<p class="sm mut" style="margin-top:8px">這是候選名單，不是買進順序。單檔 3 個月上漲機率約五成，要靠分散到 10 檔以上、並在掉到 4 分時賣出。</p></div>` : ''}${W.length ? `<div class="card"><h2>只差一項（6 分）</h2>${tbl(W)}</div>` : ''}`;
   }
 
   /* ---------- 規則驗證 ---------- */
@@ -618,7 +618,7 @@ ${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7
 <div class="card"><h2>要買幾檔才不靠運氣</h2><div class="tw"><table><thead><tr><th>同時持有</th><th>年化中位數</th><th>較差的一成</th><th>贏過全部持有</th><th>最大回落</th></tr></thead><tbody><tr><td>3 檔</td><td>9.8%</td><td>2.5%</td><td>71%</td><td>−52%</td></tr><tr><td>5 檔</td><td>10.5%</td><td>5.5%</td><td>82%</td><td>−40%</td></tr><tr><td>10 檔</td><td>10.8%</td><td>8.1%</td><td>96%</td><td>−33%</td></tr><tr><td>15 檔</td><td>11.9%</td><td>10.1%</td><td>100%</td><td>−29%</td></tr></tbody></table></div><p class="sm mut" style="margin-top:8px">從符合條件的股票中隨機挑選，各模擬 300 次。</p>
 <h2 style="margin-top:14px">測過沒用，所以沒放進分數</h2><p class="sm">本益比在自己 5 年低檔、高檔，都沒有預測力。過去一年已漲超過一倍的，也沒有比較好。</p></div></div>
 <div class="row r3"><div class="card"><h2>你的實際紀錄</h2>${has ? `<table><thead><tr><th>當時分數</th><th>筆數</th><th>至今平均</th><th>上漲比例</th></tr></thead><tbody>${Object.entries(G).map(([k, a]) => `<tr><td>${k}</td><td>${a.length}</td><td class="${cls(avg(a))}">${pct(avg(a), 1)}</td><td>${a.length ? Math.round(a.filter(v => v > 0).length / a.length * 100) + '%' : '—'}</td></tr>`).join('')}</tbody></table>` : `<p>已自動記下 ${cnt} 筆當月分數與股價。滿 20 天後再看過同一檔，這裡就會開始比較高分組和低分組的實際表現。</p>`}<p class="sm mut" style="margin-top:8px">高分組若連續半年輸給低分組，就該停用這套規則重新檢討。</p></div>
-<div class="card"><h2>族群資金可信到什麼程度：初步</h2><p>只有 150 個交易日（2026/5～12），所以不計入分數，只當順風、逆風提示。</p><table><thead><tr><th>之後 20 個交易日</th><th>平均</th><th>贏過大盤機率</th></tr></thead><tbody><tr><td>順風股</td><td>−1.1%</td><td>55%</td></tr><tr><td>全部股票</td><td>−3.2%</td><td>48%</td></tr><tr><td>逆風族群</td><td>−5.2%</td><td>46%</td></tr></tbody></table><p class="sm mut" style="margin-top:8px">這段期間大盤下跌。順風股的優勢主要出現在後半段大跌時，前半段和一般股票差不多。同時測過「成交占比升高」和「近期漲最多的族群」，都沒有穩定的預測力。</p></div>
+<div class="card"><h2>族群資金：法人賣要避開，法人買不可靠</h2><p>用 48 個族群、2013 到 2026 年測試，看之後 20 個交易日比全部族群平均多或少。</p><table><thead><tr><th>族群狀態</th><th>多或少</th><th>表現較好的年數</th></tr></thead><tbody><tr><td>近半年最強的 20%</td><td class="up">+0.81%</td><td>11 / 14</td></tr><tr><td>法人持續流入</td><td>+0.31%</td><td>8 / 14</td></tr><tr><td>法人持續流出</td><td class="dn">−0.38%</td><td>2 / 14</td></tr><tr><td>近半年最弱的 20%</td><td class="dn">−0.95%</td><td>0 / 14</td></tr></tbody></table><p class="sm mut" style="margin-top:8px">「法人持續流入」沒有達到事先訂好的標準，所以不計入分數，順風也只當參考。族群名單是用現在的股票分的，強勢族群的數字會偏樂觀。</p></div>
 <div class="card"><h2>這套規則的限制</h2><ul><li>樣本是現在還在上市櫃的股票，已下市的沒算到，實際報酬會比回測低。</li><li>股價未還原股利，兩邊都少算；單月漲跌異常大的筆數已剔除。</li><li>每月檢查一次，沒有測盤中停損。停損價是你自己的風險上限，不是回測出來的。</li><li>過去有效不保證未來有效。這是規則的計算結果，不是投資建議。</li></ul></div></div>`;
   }
 
