@@ -629,6 +629,7 @@ ${fold('all', '全部 48 個產業', `<div class="card"><div class="tw"><table><
 <p style="margin-bottom:10px">${whyWind(t)}</p>
 <div class="card" style="margin-bottom:12px"><h2 style="font-size:16px">個股估值　<span class="mut" style="font-weight:400;font-size:14px">${left ? `讀取中，還剩 ${left} 檔` : can ? `算得出來的 ${can} 檔裡，${hot} 檔是 🟡` : '這個產業目前沒有可以計算的預估'}</span></h2>
 <p><b>怎麼看：</b>隱含成長是用現在的股價反推，未來 5 年每年要成長多少才撐得起這個價。🟡 表示它不低於法人預估的成長，也就是股價已經先反映了這些期待，要多查證。</p>
+<p class="sm mut">${sk === 'gap' ? '現在把隱含成長比法人預估低最多的排在前面，' : ''}點欄位名稱可以換排序，點股票看單檔判斷。</p>
 <div class="so"><span class="mut sm">排序</span>${COLS.map(([k, l]) => `<button class="pick sm" data-sort="${k}" aria-pressed="${sk === k}">${k === 'pe' ? yy : l}${sk === k ? (up ? ' ▲' : ' ▼') : ''}</button>`).join('')}</div>
 <div class="tw"><table class="vt"><thead><tr><th>股票</th><th>收盤價</th>${th('pe', yy)}${th('peg', 'PEG')}${th('g', '隱含成長')}${th('gr', '法人成長')}${th('d2', '預估日期')}<th class="l">算不出來的原因</th></tr></thead><tbody>${R.map(row).join('')}</tbody></table></div>
 ${bad ? `<p style="margin-top:8px"><button class="ghost" data-reval>重新讀取失敗的 ${bad} 檔</button></p>` : ''}
