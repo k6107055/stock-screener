@@ -119,46 +119,57 @@ def update_rev(rev, now):
 
 # ---------------------------------------------------------------- 月底收盤價
 def old_close(i):
-    """chips-data 沒有的月份：從月底往前找最後一個交易日"""
+    """chips-data 沒有的月份：抓當月最後一個交易日。上市、上櫃要同一天都有才算，抓不到就下次再補"""
     d = dt.date((i + 1) // 12, (i + 1) % 12 + 1, 1) - dt.timedelta(days=1)
     for _ in range(12):
-        if d.weekday() < 5:
-            out = {}
-            q = CH.get(f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={d:%Y%m%d}&type=ALLBUT0999&response=json")
-            for t in CH.tables(q):
-                if "每日收盤行情" in t.get("title", "") and t["fields"][0] == "證券代號":
-                    for r in t["data"]:
-                        out[r[0].strip()] = CH.num(r[8])
-            if out:
-                q = CH.get(f"https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date={d:%Y/%m/%d}&response=json")
-                if q and str(q.get("date", "")) == f"{d:%Y%m%d}":
-                    for t in CH.tables(q):
-                        if t["fields"] and t["fields"][0] == "代號" and len(t["fields"]) >= 9:
-                            for r in t["data"]:
-                                out[r[0].strip()] = CH.num(r[2])
-                    return {c: v for c, v in out.items() if v and CH.STOCK_RE.match(c)}
-        d -= dt.timedelta(days=1)
+        if d.weekday() >= 5:
+            d -= dt.timedelta(days=1)
+            continue
+        q = CH.get(f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={d:%Y%m%d}&type=ALLBUT0999&response=json")
+        if q is None:                         # 連線失敗，不能當成休市
+            return {}
+        out = {}
+        for t in CH.tables(q):
+            if "每日收盤行情" in t.get("title", "") and t["fields"][0] == "證券代號":
+                for r in t["data"]:
+                    out[r[0].strip()] = CH.num(r[8])
+        if not out:                           # 休市，往前一天
+            d -= dt.timedelta(days=1)
+            continue
+        for _k in range(2):
+            q = CH.get(f"https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date={d:%Y/%m/%d}&response=json")
+            if q and str(q.get("date", "")) == f"{d:%Y%m%d}":
+                for t in CH.tables(q):
+                    if t["fields"] and t["fields"][0] == "代號" and len(t["fields"]) >= 9:
+                        for r in t["data"]:
+                            out[r[0].strip()] = CH.num(r[2])
+                return {"_d": f"{d:%Y%m%d}", **{c: v for c, v in out.items() if v and CH.STOCK_RE.match(c)}}
+        return {}
     return {}
 
 
 def update_px(px):
-    """回傳最新資料日；px＝{年月: {代號: 收盤}}"""
+    """回傳最新資料日；px＝{年月: {代號: 收盤, _d: 哪一天}}"""
     files = sorted((CD / "db").glob("*.json"))
-    last = {}
+    by = {}
     for f in files:
-        last[f.stem[:6]] = f
-    months = sorted(last)
-    for k in months[1:]:                      # 第一個月可能不完整，但月底那天在就可以用，下面會補
-        if k in px and k not in months[-2:]:
+        by.setdefault(f.stem[:6], []).append(f)
+    months = sorted(by)
+    for k in months[1:]:                      # 第一個月不完整，交給下面用官方資料補
+        if px.get(k, {}).get("_d") == by[k][-1].stem and k not in months[-2:]:
             continue
-        r = json.loads(last[k].read_text("utf-8"))["r"]
-        px[k] = {c: x[5] for c, x in r.items() if CH.STOCK_RE.match(c) and x[5]}
+        o = {"_d": by[k][-1].stem}
+        for f in by[k]:                       # 由舊到新蓋過去：月底那天沒成交的，用當月最後一次成交價
+            for c, x in json.loads(f.read_text("utf-8"))["r"].items():
+                if CH.STOCK_RE.match(c) and x[5]:
+                    o[c] = x[5]
+        px[k] = o
     cur = mi(months[-1])
     for j in range(1, 14):
         k = ym(cur - j)
-        if len(px.get(k, {})) < 1000:
+        if "_d" not in px.get(k, {}):
             got = old_close(cur - j)
-            log(f"月底收盤 {k}：{len(got)} 檔")
+            log(f"月底收盤 {k}：{len(got)} 檔 {got.get('_d', '這次沒抓到')}")
             if len(got) > 1000:
                 px[k] = got
     for k in sorted(px)[:-15]:
@@ -277,7 +288,7 @@ def ratios(q, rv):
                 p = None if p is None or any(x[2] is None for x in prev) else p - sum(x[2] for x in prev)
                 if r <= 0:
                     continue
-        o[k] = (None if g is None else g / r * 100, None if p is None else p / r * 100, None if not i else i / r)
+        o[k] = (None if g is None else g / r * 100, None if p is None else p / r * 100, None if not i else round(i / r, 2))      # 跟優分析一樣取兩位
     return o
 
 
