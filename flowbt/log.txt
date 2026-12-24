@@ -1,0 +1,24 @@
+
+1 Failed download:
+['3264.TWO']: OperationalError('database is locked')
+price 0 59
+price 60 119
+price 120 179
+price 180 239
+price 240 299
+price 300 359
+price 360 414
+price done 415 of 415
+inst 0 1
+inst 20 21
+inst 40 41
+inst 60 61
+inst 80 81
+inst 100 101
+inst 120 121
+inst 140 141
+inst 160 161
+inst 180 181
+inst 200 201
+inst 220 221
+done 339 223
