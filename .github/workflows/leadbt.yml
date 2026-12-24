@@ -1,0 +1,20 @@
+name: 龍頭與補漲研究（一次性）
+on:
+  push:
+    branches: [leader-bt]
+    paths: ['leadbt/fetch.py']
+permissions:
+  contents: read
+jobs:
+  bt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - run: pip install -q pandas numpy requests yfinance
+      - run: mkdir out && python leadbt/fetch.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: leadbt, path: out, retention-days: 7}
