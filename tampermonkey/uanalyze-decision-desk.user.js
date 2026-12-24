@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         優分析決策台
 // @namespace    uanalyze-decision-desk
-// @version      2.3.0
+// @version      2.4.0
 // @description  打開就知道今天要做什麼：該不該賣、法人的錢往哪個產業、點進產業看個股估值、買多少
 // @match        https://pro.uanalyze.com.tw/lab/dashboard/*
 // @run-at       document-start
@@ -10,7 +10,9 @@
 // @updateURL    https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // @downloadURL  https://raw.githubusercontent.com/k6107055/stock-screener/main/tampermonkey/uanalyze-decision-desk.user.js
 // ==/UserScript==
-/* 說明（2.3）
+/* 說明（2.4）
+ * 加速：48 個產業的結果由 GitHub 每天收盤後先算好（chips/desk_flow.js 直接執行本檔的 buildFlow，算法只有這一份），這裡只抓 desk.json；抓不到或版本不合才自己算。
+ * 個股資料暫存在瀏覽器（IndexedDB），短時間內重新整理不重抓；打分數同時抓 3 檔，全部請求最多同時 4 個，被拒絕就停。
  * 順風產業：外層只列產業（名稱、理由、檔數），點進產業才列個股估值；其他分頁的次要內容用 fold() 收合，預設關閉。
  * 估值全在瀏覽器算：預估來自優分析的每日法人平均 EPS（最近一次更新往前 7 天內取平均，超過 180 天標舊），收盤價來自證交所與櫃買每日檔。
  * 隱含成長：兩段式反推，第 1～5 年 g、第 6～10 年 5%、永續 2%、折現率 10%。驗算：股價 688、EPS 12.5 → 37.8%。
@@ -210,16 +212,25 @@ LED:3714 6168 4956 2426 3031
     if (S.flow) return S.flow; if (S.flowP) return S.flowP;
     return (S.flowP = (async () => {
       const J = async p => { const r = await fo.call(window, RAW + p); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+      const D = await J('desk.json').catch(() => null);
+      if (D && D.k === flowKey() && D.flow && D.flow.v === 4) { delete st.rs; return (S.flow = D.flow); }
       const rank = await J('rank.json');
       if (st.flow && st.flow.v === 4 && st.flow.d === rank.d) return (S.flow = st.flow);
-      // 近半年強弱需要 120 天；算過的日子存起來，之後每天只補新的一天
-      const dates = (await J('s/2330.json')).d.slice(-125), old = st.rs && st.rs.k === THEMES.length ? st.rs.r : {}, keep = {}, days = [], last25 = new Set(dates.slice(-25)), todo = dates.filter(d => !old[d] || last25.has(d));
-      dates.forEach(d => { if (old[d]) keep[d] = old[d]; });
-      for (let i = 0; i < todo.length; i += 6) (await Promise.all(todo.slice(i, i + 6).map(d => J('db/' + d.replace(/-/g, '') + '.json')))).forEach((j, k) => { const d = todo[i + k]; keep[d] = dayRet(j); if (last25.has(d)) days.push(j); });
-      st.rs = { k: THEMES.length, r: keep };
-      return (S.flow = calcFlow(rank, days, dates.map(d => keep[d])));
+      return (S.flow = await buildFlow(J, rank));
     })().then(f => { if (st.flow !== f) { st.flow = f; save(); } return f; }).catch(e => { S.flowErr = e.message; S.flowP = null; throw e; }));
   }
+  // 產業名單改過，先算好的檔案就不能用
+  const flowKey = () => { let h = 7; for (let i = 0; i < THEMES.length; i++) h = (h * 31 + THEMES.charCodeAt(i)) | 0; return '4:' + h; };
+  // 從每日原始資料算出 48 個產業。GitHub 每天執行的也是這一段
+  async function buildFlow(J, rank) {
+    // 近半年強弱需要 120 天；算過的日子存起來，之後每天只補新的一天
+    const dates = (await J('s/2330.json')).d.slice(-125), old = st.rs && st.rs.k === THEMES.length ? st.rs.r : {}, keep = {}, days = [], last25 = new Set(dates.slice(-25)), todo = dates.filter(d => !old[d] || last25.has(d));
+    dates.forEach(d => { if (old[d]) keep[d] = old[d]; });
+    for (let i = 0; i < todo.length; i += 6) (await Promise.all(todo.slice(i, i + 6).map(d => J('db/' + d.replace(/-/g, '') + '.json')))).forEach((j, k) => { const d = todo[i + k]; keep[d] = dayRet(j); if (last25.has(d)) days.push(j); });
+    st.rs = { k: THEMES.length, r: keep };
+    return calcFlow(rank, days, dates.map(d => keep[d]));
+  }
+  Object.assign(S, { buildFlow, flowKey });
   // 某一天各產業成分股的平均漲跌（萬分之一），跟回測同樣的算法
   function dayRet(j) {
     return Object.keys(TH).map(t => { const a = []; TH[t].forEach(c => { const x = j.r[c]; if (x && x[5] && x[6] != null && x[5] - x[6] > 0) a.push(Math.max(-0.11, Math.min(0.11, x[6] / (x[5] - x[6])))); }); return a.length ? Math.round(avg(a) * 1e4) : null; });
@@ -279,9 +290,25 @@ LED:3714 6168 4956 2426 3031
 
   /* ---------- 抓資料 ---------- */
   const MAP = { px: 'ua70001_cp', rev: 'raw70004', opm: 'ua60026_cp', gm: 'ua60089_cp', inv: 'ua60161_cp', pe: 'ua70002_cp', cap: 'ua70161_cp' };
-  async function getJ(path) { const r = await fo.call(window, API + path); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); }
+  // 全部請求最多同時 4 個，其餘排隊，避免抓太兇被擋
+  let busyN = 0; const line4 = [];
+  async function getJ(path) {
+    if (busyN >= 4) await new Promise(r => line4.push(r)); else busyN++;
+    try { const r = await fo.call(window, API + path); if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return await r.json(); }
+    finally { const n = line4.shift(); if (n) n(); else busyN--; }
+  }
+  // 同時處理 n 檔；job 回傳 false 就全部停下
+  async function pooled(list, n, job) { let i = 0, stop = false; const run = async () => { while (i < list.length && !stop) if (await job(list[i++]) === false) stop = true; }; await Promise.all(Array.from({ length: n }, run)); }
+  // 個股暫存：下午 2 點到晚上 10 點資料陸續更新，只留 30 分鐘；其他時間留 3 小時。讀寫失敗就當作沒有暫存
+  const keepMs = t => { const h = new Date(t).getHours(); return (h >= 14 && h < 22 ? 30 : 180) * 6e4; };
+  const alive = v => v && v.v === 1 && v.o.day === today() && Date.now() >= v.at && Date.now() - v.at < Math.min(keepMs(v.at), keepMs(Date.now()));
+  let dbP = null;
+  const idb = () => dbP || (dbP = new Promise((ok, no) => { const q = indexedDB.open('udx_cache', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error); }).then(db => { const c = db.transaction('s', 'readwrite').objectStore('s').openCursor(); c.onsuccess = () => { const r = c.result; if (!r) return; if (!alive(r.value)) r.delete(); r.continue(); }; return db; }));
+  const cacheGet = async code => { try { const db = await idb(); return await new Promise(ok => { const q = db.transaction('s').objectStore('s').get(code); q.onsuccess = () => ok(alive(q.result) ? q.result : null); q.onerror = () => ok(null); }); } catch (e) { return null; } };
+  const cachePut = async (code, o, val) => { try { const db = await idb(); db.transaction('s', 'readwrite').objectStore('s').put({ v: 1, at: Date.now(), o, val }, code); } catch (e) { /* 存不進去就下次再抓 */ } };
   async function core(code) {
     const c = S.data[code]; if (c && c.day === today()) return c;
+    const h = await cacheGet(code); if (h) { if (h.val && h.val.day === today()) st.val[code] = h.val; return (S.data[code] = h.o); }
     const j = await getJ('StockComparison/' + code); const d = (j.data || {}).data; if (!d) throw new Error('沒有資料');
     const o = { day: today(), name: j.data.stock_name }; for (const k in MAP) o[k] = (d[MAP[k]] || {}).Data || {};
     const e = lastPx(o); if (e == null) throw new Error('沒有股價資料');
@@ -303,7 +330,7 @@ LED:3714 6168 4956 2426 3031
     try { x.rev = revise(F.value); } catch (e) { x.rev = { list: [], chg: null }; }
     try { const D = K.value.data.data.Daily, ks = Object.keys(D.DailyClose).sort(); x.date = ks[ks.length - 1]; x.close = num(D.DailyClose[x.date]); const pv = num(D.DailyClose[ks[ks.length - 2]]); x.chg = pv ? x.close / pv - 1 : null; x.low10 = Math.min(...Object.values(D.DailyLow).map(num).filter(v => v)); } catch (e) { /* 無日線 */ }
     try { const d = C.value.data.data; x.f20 = num(d.Big3TradingNetshares_Cumulative_20D_AsofTotalShares_latestonly); x.f60 = num(d.Big3TradingNetshares_Cumulative_60D_AsofTotalShares_latestonly); } catch (e) { /* 無籌碼 */ }
-    o.x = x; return x;
+    o.x = x; if ([F, K, C].every(r => r.status === 'fulfilled')) cachePut(code, o, st.val[code]); return x;
   }
 
   /* ---------- 估值：2027 本益比、PEG、隱含成長（全部在瀏覽器算，不用 AI） ---------- */
@@ -647,7 +674,7 @@ ${fold('ind', '產業的法人、營收數字', `<div class="card"><dl class="ou
   }
   async function scoreTheme() {
     if (S.busyT || !S.theme) return; const L = TH[S.theme].filter(c => !(S.data[c] && S.data[c].f)); let i = 0;
-    for (const c of L) { S.busyT = `${++i}/${L.length}`; if (S.open && S.tab === 'flow') paintFlow(); try { await core(c); } catch (e) { if (e.status === 403 || e.status === 429) break; } await wait(250); }
+    await pooled(L, 3, async c => { S.busyT = `${++i}/${L.length}`; if (S.open && S.tab === 'flow') paintFlow(); try { await core(c); } catch (e) { if (e.status === 403 || e.status === 429) return false; } await wait(250); });
     S.busyT = null; if (S.open && S.tab === 'flow') paintFlow();
   }
 
@@ -744,18 +771,18 @@ ${fold('links', '想再查證，照問題找圖表', `<div class="card">${LINKS.
     let P; try { await loadFlow().catch(() => {}); P = await pool(); } catch (e) { S.scan = null; S.scanErr = '讀不到全市場清單（' + e.message + '），稍後再試。'; show(); return; }
     if (!st.scan || st.scan.day !== today() || !st.scan.seen) st.scan = { day: today(), done: 0, seen: [], hit: [] };
     const seen = new Set(st.scan.seen), list = mode === 'tail' ? tails().sort(byBest).flatMap(t => TH[t.t].map(c => ({ c, n: nameOf(c), ind: t.t }))) : P.list, todo = list.filter(q => !seen.has(q.c)).slice(0, mode === 'tail' ? 300 : 100); let bad = 0, k = 0;
-    for (const q of todo) {
-      if (S.scan.stop) break;
-      try { const o = await core(q.c), f = o.f; if (f.s >= 6) st.scan.hit.push([q.c, q.n || o.name, q.ind, f.s, f.parts.map(Number).join(''), f.p, f.y3, f.gm, f.hi - 1, o.capV]); if (!mineList().some(m => m[0] === q.c) && q.c !== S.code) delete S.data[q.c]; bad = 0; } catch (e) { if (e.status === 403 || e.status === 429 || (e.status && ++bad > 5)) { S.scanErr = '優分析暫時拒絕讀取，已停下來。過幾分鐘再繼續。'; break; } }
+    await pooled(todo, 3, async q => {
+      if (S.scan.stop) return false;
+      try { const o = await core(q.c), f = o.f; if (f.s >= 6) st.scan.hit.push([q.c, q.n || o.name, q.ind, f.s, f.parts.map(Number).join(''), f.p, f.y3, f.gm, f.hi - 1, o.capV]); if (!mineList().some(m => m[0] === q.c) && q.c !== S.code) delete S.data[q.c]; bad = 0; } catch (e) { if (e.status === 403 || e.status === 429 || (e.status && ++bad > 5)) { S.scanErr = '優分析暫時拒絕讀取，已停下來。過幾分鐘再繼續。'; return false; } }
       st.scan.seen.push(q.c); st.scan.done++; if (++k % 5 === 0) { st.lock = Date.now(); save(); show(); } await wait(280);
-    }
+    });
     S.scan = null; st.lock = 0; save(); show();
   }
   function paintFind() {
     const q = st.scan && st.scan.day === today() && st.scan.seen ? st.scan : null, P = S.pool, run = !!S.scan, H = q ? hits().sort((a, b) => b[3] - a[3] || b[6] - a[6]) : [], B0 = H.filter(h => h[3] >= BUY), W = H.filter(h => h[3] < BUY), TW = B0.filter(h => wind(h[0]) === 'tail'), B = B0.filter(h => !TW.includes(h));
     const tbl = a => `<div class="tw"><table><thead><tr><th>股票</th><th class="l">產業</th><th class="l">順逆風</th><th>分數</th><th class="l">8 項條件</th><th>現價</th><th>近 3 月營收年增</th><th>毛利率年增</th><th>距一年高點</th><th>市值（億）</th></tr></thead><tbody>${a.map(h => `<tr class="go" data-code="${esc(h[0])}"><td><b>${esc(h[0])} ${esc(h[1])}</b></td><td class="l mut">${T_OF[h[0]] || esc(String(h[2] || '').split('、')[0])}</td><td class="l">${windTag(h[0]) || '—'}</td><td><b>${h[3]}</b></td><td class="l">${dots({ s: h[3], parts: [...h[4]].map(Number) })}</td><td>${price(h[5])}</td><td class="${cls(h[6])}">${pct(h[6])}</td><td class="${cls(h[7])}">${h[7] == null ? '—' : (h[7] > 0 ? '+' : '−') + Math.abs(h[7]).toFixed(1)}</td><td>${pct(h[8])}</td><td>${h[9] ? money(h[9]) : '—'}${h[9] && h[9] < 30 ? '（小）' : ''}</td></tr>`).join('')}</tbody></table></div>`;
     body.innerHTML = `<div class="card" style="margin-bottom:12px"><p class="vd">${q ? `已檢查 ${q.done} 檔，${B0.length} 檔符合買進條件，${TW.length} 檔順風` : '從全市場找符合買進條件的股票'}</p><p class="mut">先用月營收年增超過 20% 且正在加速，篩出${P ? ` ${P.list.length} 檔` : '候選'}，再逐檔算 8 項條件。順風產業、創高的股票先算，所以先掃的命中率較高。</p>
-<p style="display:flex;gap:10px;align-items:center;margin-top:10px">${run ? '<button class="ghost" data-stop>停止</button>' : `<button class="pri" data-scan ${q && P && q.done >= P.list.length ? 'disabled' : ''}>${q && q.done ? '再掃 100 檔' : '開始掃描 100 檔'}</button>`}<span class="mut sm">${run ? '掃描中，可以先切到其他分頁' : '100 檔約需 1 分鐘，結果保留到今天結束'}</span></p>${S.scanErr ? `<p class="dn">${esc(S.scanErr)}</p>` : ''}</div>
+<p style="display:flex;gap:10px;align-items:center;margin-top:10px">${run ? '<button class="ghost" data-stop>停止</button>' : `<button class="pri" data-scan ${q && P && q.done >= P.list.length ? 'disabled' : ''}>${q && q.done ? '再掃 100 檔' : '開始掃描 100 檔'}</button>`}<span class="mut sm">${run ? '掃描中，可以先切到其他分頁' : '100 檔約需 20～30 秒，結果保留到今天結束'}</span></p>${S.scanErr ? `<p class="dn">${esc(S.scanErr)}</p>` : ''}</div>
 ${TW.length ? `<div class="card" style="margin-bottom:12px"><h2>先看這裡：7 分以上，而且順風</h2>${tbl(TW)}<p class="sm mut" style="margin-top:8px">順風代表所屬產業近半年強弱排前 30%、自己也在漲，而且法人沒有持續賣。它是提示，不影響分數。</p></div>` : ''}${B.length ? fold('find7', '7 分以上，但沒有順風', `<div class="card">${tbl(B)}<p class="sm mut" style="margin-top:8px">這是候選名單，不是買進順序。單檔 3 個月上漲機率約五成，要靠分散到 10 檔以上、並在掉到 4 分時賣出。</p></div>`, `${B.length} 檔`, !TW.length) : ''}${W.length ? fold('find6', '只差一項（6 分）', `<div class="card">${tbl(W)}</div>`, `${W.length} 檔`) : ''}`;
   }
 

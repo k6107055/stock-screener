@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['chips/**', '.github/workflows/chips.yml']
+    paths: ['chips/**', '.github/workflows/chips.yml', 'tampermonkey/uanalyze-decision-desk.user.js']
 
 permissions:
   contents: write
@@ -41,6 +41,9 @@ jobs:
 
       - name: 抓籌碼
         run: python chips/chips.py chips-out
+
+      - name: 決策台的產業資料先算好（算不出來就不放檔案，決策台會自己算）
+        run: node chips/desk_flow.js chips-out || rm -f chips-out/desk.json
 
       - name: 發佈到 chips-data 分支（只留最新一份，不累積歷史）
         env:

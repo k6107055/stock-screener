@@ -11,6 +11,7 @@ Atlas 每日籌碼資料（給手機 App 讀）
   rank.json          全市場排行用的指標（連買天數、5/20 日累積、站上月線、量比…）
   market.json        大盤：漲跌家數、三大法人買賣金額
   theme.json         48 個產業的順風／普通／逆風和成分股（算法在 themes.py）
+  desk.json          優分析決策台用的產業資料（由 desk_flow.js 產生，算法在 userscript 裡）
 單位：法人／成交量＝張（1000 股），融資券＝張，金額＝億元
 """
 from __future__ import annotations
