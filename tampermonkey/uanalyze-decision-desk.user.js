@@ -23,7 +23,9 @@
   const KEY = 'udx_v1';
   let st = {};
   try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { st = {}; }
-  st = Object.assign({ hold: {}, extra: [], pos: {}, capital: '', risk: 1, auto: true, log: {}, last: {}, scan: null, flow: null, fund: null, guideDone: false, why: false, val: {}, firm: {} }, st);
+  st = Object.assign({ hold: {}, extra: [], pos: {}, capital: '', risk: 1, auto: true, log: {}, last: {}, scan: null, flow: null, fund: null, guideDone: false, why: false, val: {} }, st);
+  // 各家預估的家數另外存一格，同時開兩個分頁時才不會互相蓋掉
+  const firmDB = v => { try { if (v) localStorage.setItem('udx_firm', JSON.stringify(v)); else return JSON.parse(localStorage.getItem('udx_firm') || '{}'); } catch (e) { /* 空間不足時略過 */ } return v || {}; };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 空間不足時略過 */ } };
 
   /* ---------- 被動讀取頁面自己載入的資料（不碰登入資訊） ---------- */
@@ -39,9 +41,9 @@
         const d = JSON.parse(body).data; if (d && d.stages) { S.guide[m[1]] = d; if (S.code === m[1]) paintGuide(); }
       } else if (/\/EPSFilterTable/.test(url)) {
         // 開「法人預估」頁時順手記下每筆是哪一家，估值表才標得出家數
-        const d = (JSON.parse(body).data || {}).data || {}; let ch = 0;
-        Object.values(d).forEach(a => Array.isArray(a) && a.forEach(r => { const c = r.stock_code, z = String(r.date || ''), b = r.TypeOfInvestmentBank; if (!c || !b || !/^\d{8}$/.test(z)) return; const f = st.firm[c] = st.firm[c] || {}; (f[z] = f[z] || {})[b] = [3, 4, 5, 6, 7].map(k => num(String(r['uae1019' + k + '_cp'] || '').split(',')[0])); ch = 1; }));
-        if (ch) { const old = dayNo(String(today())) - 200; Object.keys(st.firm).forEach(c => { Object.keys(st.firm[c]).forEach(z => { if (dayNo(z) < old) delete st.firm[c][z]; }); if (!Object.keys(st.firm[c]).length) delete st.firm[c]; }); save(); }
+        const d = (JSON.parse(body).data || {}).data || {}, FM = firmDB(); let ch = 0;
+        Object.values(d).forEach(a => Array.isArray(a) && a.forEach(r => { const c = r.stock_code, z = String(r.date || ''), b = r.TypeOfInvestmentBank; if (!c || !b || !/^\d{8}$/.test(z)) return; const f = FM[c] = FM[c] || {}; (f[z] = f[z] || {})[b] = [3, 4, 5, 6, 7].map(k => num(String(r['uae1019' + k + '_cp'] || '').split(',')[0])); ch = 1; }));
+        if (ch) { const old = dayNo(String(today())) - 200; Object.keys(FM).forEach(c => { Object.keys(FM[c]).forEach(z => { if (dayNo(z) < old) delete FM[c][z]; }); if (!Object.keys(FM[c]).length) delete FM[c]; }); firmDB(FM); }
       }
     } catch (e) { /* 格式不同就略過 */ }
   };
@@ -336,8 +338,8 @@ LED:3714 6168 4956 2426 3031
     return r;
   }
   // 家數：這個資料來源只給當天平均。看過「法人預估」頁的，用各家平均對得上才標確定的家數
-  function firmsOf(c, v) {
-    const f = st.firm[c]; if (!f || !v || !v.u.length) return null; const all = new Set(); let ok = true;
+  function firmsOf(f, v) {
+ if (!f || !v || !v.u.length) return null; const all = new Set(); let ok = true;
     v.u.forEach(([z, a, b]) => { const L = Object.entries(f[z] || {}); L.forEach(x => all.add(x[0])); const m = k => { const q = L.map(x => x[1][k]).filter(n => n != null); return q.length ? avg(q) : null; }; if (![0, 1, 2, 3].some(k => m(k) != null && m(k + 1) != null && Math.abs(m(k) - a) < 0.02 && Math.abs(m(k + 1) - b) < 0.02)) ok = false; });
     return all.size ? { n: all.size, ok } : null;
   }
@@ -615,13 +617,13 @@ ${fold('all', '全部 48 個產業', `<div class="card"><div class="tw"><table><
   // 進到某個產業：個股估值
   const COLS = [['gap', '隱含比法人預估'], ['pe', '本益比'], ['peg', 'PEG'], ['g', '隱含成長'], ['gr', '法人成長'], ['d2', '預估日期']];
   function paintTheme(F, t) {
-    loadVal(t.t); const f = fundOf(t.t), Y = baseY(), mine = new Set(mineList().map(m => m[0])), yy = `${Y + 1} 本益比`;
+    loadVal(t.t); const f = fundOf(t.t), Y = baseY(), mine = new Set(mineList().map(m => m[0])), yy = `${Y + 1} 本益比`, FM = firmDB();
     const tell = { tail: '14 年回測裡，這種產業之後 20 天平均多 0.9%，14 年有 11 年較好。', side: '回測裡，這種產業之後的表現跟平均差不多。', head: '14 年回測裡，逆風產業每一年的平均表現都比較差，先避開。' };
     const M = TH[t.t].filter(c => F.stk[c]).map(c => ({ c, k: F.stk[c], o: scoreOf(c) })).sort((a, b) => (b.k[6] * b.k[7]) - (a.k[6] * a.k[7]));
     const { k: sk, up } = S.sort, R = TH[t.t].map(c => { const [p, d] = closeOf(c), v = st.val[c] && st.val[c].day === today() ? st.val[c] : null; return Object.assign(valOf(p, v), { c, d, v, bad: S.vfail[c], s: scoreOf(c) }); });
     R.sort((a, b) => { const x = a[sk] == null ? null : +a[sk], y = b[sk] == null ? null : +b[sk]; return x == null && y == null ? (b.pe != null) - (a.pe != null) || a.c - b.c : x == null ? 1 : y == null ? -1 : up ? x - y : y - x; });
     const wait = r => !r.v && !r.bad, no = (r, k) => `<span class="na" ${r.no && r.no[k] ? `data-t="${esc(r.no[k])}"` : ''}>${wait(r) ? '讀取中' : r.bad ? '讀取失敗' : '無法計算'}</span>`, bt = v => v == null ? '—' : (v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(1) + '%';
-    const row = r => { const z = firmsOf(r.c, r.v), why = r.no ? [...new Set(['pe', 'g', 'peg'].map(k => r.no[k]).filter(Boolean))].join('；') : r.bad ? `讀取失敗（${esc(r.bad)}）` : '', sub = [r.s != null ? `${r.s} 分` : '', mine.has(r.c) ? '在你的清單' : ''].filter(Boolean).join('　');
+    const row = r => { const z = firmsOf(FM[r.c], r.v), why = r.no ? [...new Set(['pe', 'g', 'peg'].map(k => r.no[k]).filter(Boolean))].join('；') : r.bad ? `讀取失敗（${esc(r.bad)}）` : '', sub = [r.s != null ? `${r.s} 分` : '', mine.has(r.c) ? '在你的清單' : ''].filter(Boolean).join('　');
       return `<tr class="go" data-code="${r.c}"><td class="nm"><b>${r.c} ${esc(nameOf(r.c))}</b>${sub ? `<br><span class="sm mut">${sub}</span>` : ''}</td><td data-l="收盤價">${price(r.p)}<span class="sm mut"> ${r.d ? md(r.d) : ''}</span></td><td data-l="${yy}">${r.pe == null ? no(r, 'pe') : `<b>${r.pe.toFixed(1)}</b> 倍`}</td><td data-l="PEG">${r.peg == null ? no(r, 'peg') : r.peg.toFixed(2)}</td><td data-l="隱含成長">${r.g == null ? no(r, 'g') : `${r.hot ? '<span role="img" aria-label="隱含成長不低於法人預估" data-t="股價隱含的成長，不低於法人預估的成長">🟡</span> ' : ''}<b>${bt(r.g)}</b>`}</td><td data-l="法人成長">${r.gr == null ? no(r, 'gr') : bt(r.gr)}${r.low ? ` <span class="tag" data-t="${Y} 年獲利基期低，成長率和 PEG 會被放大">基期低</span>` : ''}</td><td data-l="預估日期">${r.d2 ? `${r.d1 !== r.d2 ? md(r.d1) + '–' : ''}${md(r.d2)}${z ? `　${z.ok ? '' : '至少 '}${z.n} 家` : ''}${r.old ? ' <span class="tag br" data-t="最近一筆預估超過 6 個月，參考性低">舊</span>' : ''}` : '—'}</td>${why ? `<td class="y">${why}</td>` : '<td class="y"></td>'}</tr>`; };
     const left = R.filter(wait).length, bad = R.filter(r => r.bad).length, hot = R.filter(r => r.hot).length, can = R.filter(r => r.gap != null).length, th = (k, l) => `<th${sk === k ? ` aria-sort="${up ? 'ascending' : 'descending'}"` : ''}><button data-sort="${k}">${l}${sk === k ? (up ? ' ▲' : ' ▼') : ''}</button></th>`;
     const P = picksOf(t.t), pk = a => `<div class="tip3">${a.map(h => `<button class="pick" data-code="${h[0]}">${h[0]} ${esc(h[1])}　<b>${h[3]} 分</b></button>`).join('')}</div>`, p7 = P.filter(h => h[3] >= BUY), p6 = P.filter(h => h[3] === 6);
