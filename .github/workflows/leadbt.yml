@@ -2,31 +2,22 @@ name: 龍頭與補漲研究（一次性）
 on:
   push:
     branches: [leader-bt]
-    paths: ['leadbt/px.py', 'leadbt/pe.py']
+    paths: ['leadbt/take.txt']
 permissions:
-  contents: read
+  contents: write
+  actions: read
 jobs:
-  px:
+  take:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with: {python-version: '3.11'}
-      - run: pip install -q pandas numpy requests yfinance
-      - run: mkdir out && python leadbt/px.py
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: px, path: out, retention-days: 7}
-  pe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with: {python-version: '3.11'}
-      - run: pip install -q pandas numpy requests yfinance
-      - run: mkdir out && python leadbt/pe.py
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: pe, path: out, retention-days: 7}
+      - name: 使用者 2026-12-25 同意：研究用股價與本益比檔暫存到這個分支，算完刪除
+        run: |
+          read RUN < leadbt/take.txt
+          mkdir -p data
+          for n in px pe; do gh run download $RUN -R $GITHUB_REPOSITORY -n $n -D data; done; ls -l data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data && git commit -qm "研究暫存（算完刪除）" && git push origin HEAD:leader-bt
+        env: {GH_TOKEN: '${{ github.token }}'}
