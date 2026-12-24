@@ -1,0 +1,22 @@
+name: 族群資金長期回測（一次性）
+on:
+  push:
+    branches: [flow-bt]
+    paths: ['flowbt/run.py']
+permissions:
+  contents: write
+jobs:
+  bt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - run: pip install -q pandas numpy requests yfinance
+      - run: python flowbt/run.py 2>&1 | tee flowbt/log.txt
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf flowbt/__pycache__; git add flowbt && git commit -qm "回測彙整資料" && git push origin HEAD:flow-bt
