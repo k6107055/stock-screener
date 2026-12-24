@@ -4,6 +4,8 @@ on:
   workflow_run:                # 每日籌碼抓完就接著算
     workflows: ['每日籌碼（Atlas）']
     types: [completed]
+  schedule:                    # 財報還沒補齊時每小時接著補（FinMind 有每小時上限）；補齊了就直接結束。避開 19 點的每日選股
+    - cron: '23 0-10,12-23 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -32,18 +34,23 @@ jobs:
         run: pip install requests
 
       - name: 取回籌碼資料和上次的分數
+        id: prep
         run: |
           mkdir -p cd-in health-out
           git fetch --depth 1 origin chips-data && git archive FETCH_HEAD db theme.json | tar -x -C cd-in
           if git fetch --depth 1 origin score-data; then git archive FETCH_HEAD | tar -x -C health-out; fi
           ls health-out
+          left=$(python -c "import json;print(json.load(open('health-out/score.json'))['left'])" 2>/dev/null || echo 1)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$left" = "0" ]; then echo "go=0" >> "$GITHUB_OUTPUT"; echo "都補齊了，不用跑"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
 
       - name: 算分數
+        if: steps.prep.outputs.go == '1'
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: python health/health.py health-out cd-in
 
       - name: 發佈到 score-data 分支（只留最新一份）
+        if: steps.prep.outputs.go == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

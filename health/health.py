@@ -355,7 +355,7 @@ def main():
     update_rev(rev, now)
     save("rev.json", rev)
 
-    # 要算哪些股票：順風產業的成分股先，再來是其他成交夠的
+    # 要算哪些股票：順風產業的成分股先，再來照成交金額大到小，最後是其他產業成分股
     amt = {}
     for f in sorted((CD / "db").glob("*.json"))[-20:]:
         for c, x in json.loads(f.read_text("utf-8"))["r"].items():
@@ -363,14 +363,11 @@ def main():
                 amt[c] = amt.get(c, 0) + x[5] * x[7] / 1e5 / 20
     order = []
     try:
-        for w in ("tail", "head", "side"):
-            for t in json.loads((CD / "theme.json").read_text("utf-8"))["th"]:
-                if t["w"] == w:
-                    order += [m[0] for m in t["m"]]
+        order += [m[0] for t in json.loads((CD / "theme.json").read_text("utf-8"))["th"] if t["w"] == "tail" for m in t["m"]]
     except Exception as e:  # noqa: BLE001
         log("讀不到產業檔，照成交金額排", e)
-    order += [c for v in themes.TH.values() for c in v]
     order += sorted((c for c, v in amt.items() if v >= MIN_YI), key=lambda c: -amt[c])
+    order += [c for v in themes.TH.values() for c in v]
     order = [c for c in dict.fromkeys(order) if c in px[day[:6]]]
 
     left = update_fin(fin, order, now, budget)
