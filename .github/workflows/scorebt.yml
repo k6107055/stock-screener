@@ -1,0 +1,34 @@
+name: 一次性研究（體檢分數歷史）
+on:
+  push:
+    branches: [score-bt]
+    paths: ['scorebt/**']
+permissions:
+  contents: write
+concurrency:
+  group: score-bt
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: 抓公開資料
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: python -u scorebt/fetch.py
+      - name: 暫存結果（研究完刪除）
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && ls -la && git init -q -b score-bt-out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "研究暫存（算完刪除）"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" score-bt-out
