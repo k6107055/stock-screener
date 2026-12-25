@@ -1,6 +1,7 @@
 // Atlas：畫面檔存在手機 → 打開瞬間出現；新版在背景更新
+// v43：產業的「勝率」改標「贏過平均」，同業比較改標「贏過同業」。
 // v42：選股第一頁改成「今天決定」（結論＋3 個理由、附回測勝率），同產業誰先漲、估值。
-const V = 'atlas-shell-v42';
+const V = 'atlas-shell-v43';
 const SHELL = ['./icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lwc-4.1.3.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(async c => {

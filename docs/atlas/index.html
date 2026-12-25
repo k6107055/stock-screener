@@ -2326,12 +2326,12 @@ const WR = {
   st: {first: [46, 6647], none: [44, 727], all: 44}, pe: [45, 6578], up: [46, 2765]
 };
 // w 勝率、all 全部股票的勝率、av [平均漲跌, 全部平均]；說明點開才看
-const evd = (w, n, note, all, av, lab) => `<details class="evd"><summary>${lab ? `<span class="lb">${lab}</span>` : ''}<b class="${all == null || Math.abs(w - all) < 2 ? '' : w > all ? 'up' : 'down'}">勝率 ${w}%${all == null ? '' : `<i>全部 ${all}%</i>`}</b>${av ? `<b class="${Math.abs(av[0] - av[1]) < 1 ? '' : av[0] > av[1] ? 'up' : 'down'}">平均 ${sgn(av[0])}${av[0]}%<i>全部 ${sgn(av[1])}${av[1]}%</i></b>` : ''}<b>樣本 ${fmt(n)} 次</b></summary><small>${note}</small></details>`;
+const evd = (w, n, note, all, av, lab, kw) => `<details class="evd"><summary>${lab ? `<span class="lb">${lab}</span>` : ''}<b class="${all == null || Math.abs(w - all) < 2 ? '' : w > all ? 'up' : 'down'}">${kw || '勝率'} ${w}%${all == null ? '' : `<i>全部 ${all}%</i>`}</b>${av ? `<b class="${Math.abs(av[0] - av[1]) < 1 ? '' : av[0] > av[1] ? 'up' : 'down'}">平均 ${sgn(av[0])}${av[0]}%<i>全部 ${sgn(av[1])}${av[1]}%</i></b>` : ''}<b>樣本 ${fmt(n)} 次</b></summary><small>${note}</small></details>`;
 const evn = note => `<div class="evd no"><b>未驗證</b><small>${note || ''}</small></div>`;
-const evt = (w, n, t) => `<span class="evt${t ? ' ' + t : ''}">${w == null ? '未驗證' : `勝率 ${w}%・${fmt(n)} 次`}</span>`;
+const evt = (w, n, t, kw) => `<span class="evt${t ? ' ' + t : ''}">${w == null ? '未驗證' : `${kw || '勝率'} ${w}%・${fmt(n)} 次`}</span>`;
 const evScore = n => evd(WR.sc.w[n], WR.sc.n[n], `過去體檢同樣 ${n} 分的股票，3 個月後有漲的比例，和平均漲跌。${n <= HS_SELL ? `換成 7 分以上的，平均是 +${WR.grp.buy[2]}%。` : n >= HS_BUY ? '漲的機率沒有比較高，贏在漲的時候漲比較多，所以要分散。' : ''}`, WR.grp.all[0], [WR.sc.av[n], WR.grp.all[2]]);
 const evGrp = (k, t) => evd(WR.grp[k][0], WR.grp[k][1], `過去${t}，3 個月後有漲的比例，和平均漲跌。`, WR.grp.all[0], [WR.grp[k][2], WR.grp.all[2]]);
-const evWind = w => evd(WR.wind[w][0], WR.wind[w][1], `過去${WD_N[w][0]}的產業，1 個月後贏過全部產業平均的比例；${WR.wind[w][2]}。`, WR.wind.all);
+const evWind = w => evd(WR.wind[w][0], WR.wind[w][1], `過去${WD_N[w][0]}的產業，1 個月後贏過全部產業平均的比例；${WR.wind[w][2]}。這不是會漲的機率。`, WR.wind.all, null, '', '贏過平均');
 const evPx = b => evd(WR.px.w[b], WR.px.n[b], `過去股價 3 項過了 ${b} 項的股票，3 個月後有漲的比例，和平均漲跌（含股息）。跟體檢分數用的股票不同，所以「全部」的數字不一樣。`, WR.px.all[0], [WR.px.av[b], WR.px.all[1]]);
 const okStk = c => /^[1-9]\d{3}$/.test(c);
 const priceOf = c => { const x = wdOf(c), q = x && x.m.find(a => a[0] === c), r = RKP && RKP[c], o = hsOf(c); return q ? [q[2], q[3]] : r ? r : o ? [o.p, null] : [null, null]; };
@@ -2382,7 +2382,7 @@ function decCard(c){
       ${d.o ? f('c8', '體檢 8 項條件', evt(...(d.n != null ? [WR.sc.w[d.n], WR.sc.n[d.n]] : [null])), '每一項過了沒、差多少') : ''}
       ${p ? f('size', d.held ? '停損設哪、還能不能加' : '買多少、停損設哪', evt(null), '輸入資金就算出股數') : ''}</div>
     <div><div class="dxh">只是參考，不影響結論</div>
-      ${st ? f('wave', '同產業誰先漲', me && me[1] == null && !st.done && !st.small ? evt(...WR.st.none) : evt(...WR.st.first), '跟龍頭比，早漲還是晚漲') : ''}
+      ${st ? f('wave', '同產業誰先漲', me && me[1] == null && !st.done && !st.small ? evt(...WR.st.none, '', '贏過同業') : evt(...WR.st.first, '', '贏過同業'), '跟龍頭比，早漲還是晚漲') : ''}
       ${okStk(c) ? f('val', '貴不貴：本益比、隱含成長', `<span class="evt no">沒有預測力・${fmt(WR.pe[1])} 次</span>`, '股價先反映了多少期待') : ''}
       <button class="dfl" data-code="${esc(c)}"><span><b>K 線、籌碼、財報</b><small>打開個股頁</small></span>${evt(null)}</button></div></div>`;
 }
@@ -2392,7 +2392,7 @@ const DF = {
     b.innerHTML = `${d8(c)}<div class="sub hch">公司生意 5 項</div>${L.slice(0, 5).map(li).join('')}${evn('8 項加總有回測；這 5 項沒有單獨驗證過')}<div class="sub hch">股價 3 項</div>${L.slice(5).map(li).join('')}${o.ma != null && o.hi ? evPx(B) : evn('')}`; },
   size: (c, b) => decSize(c, b),
   wave: (c, b) => { const x = wdOf(c), W = WVD.w[x.t], m = W.m.find(q => q[0] === c); b.innerHTML = `<p>${wvSay(W)}</p>${m ? `<p><b>${cn(c)}</b>：${wvLag(W, m)[0]}${m[1] != null ? `（${wvDay(W, m[1])} 起漲），這波漲 ${wvP(m[3])}` : `，從自己的低點最多漲 ${wvP(m[3])}`}${m[4] != null ? `，${m[4] > -0.005 ? '現在就在這波高點' : `比這波高點低 ${wvP(-m[4]).replace('+', '')}`}` : ''}。</p>` : ''}<svg class="wv" height="200" role="img" aria-label="${esc(x.t)}同業股價疊圖"></svg><p class="sub wvr"></p>
-    ${evd(WR.st.first[0], WR.st.first[1], '最早起漲的三分之一，60 天後贏過同業的比例，平均多 0.9%。', WR.st.all, null, '最早起漲的')}${evd(WR.st.none[0], WR.st.none[1], '還沒起漲的，60 天後贏過同業的比例，平均少 2.2%。所以不要因為「還沒漲」就買。', WR.st.all, null, '還沒起漲的')}<button class="btn sm g" data-thm="${esc(x.t)}" style="margin-top:8px">看${esc(x.t)}每一檔 ›</button>`; wvDraw(b, W, c); bindDec(b); },
+    ${evd(WR.st.first[0], WR.st.first[1], '最早起漲的三分之一，60 天後贏過同業的比例，平均多 0.9%。', WR.st.all, null, '最早起漲的', '贏過同業')}${evd(WR.st.none[0], WR.st.none[1], '還沒起漲的，60 天後贏過同業的比例，平均少 2.2%。所以不要因為「還沒漲」就買。', WR.st.all, null, '還沒起漲的', '贏過同業')}<button class="btn sm g" data-thm="${esc(x.t)}" style="margin-top:8px">看${esc(x.t)}每一檔 ›</button>`; wvDraw(b, W, c); bindDec(b); },
   val: (c, b) => { const paint = () => { if (b.isConnected){ b.innerHTML = vlCard(c); bindEst(b); } }; paint(); if (paired()) loadEst([c], paint); }
 };
 // 買多少、停損：算法沿用決策台。資金只存在這台裝置
@@ -2422,10 +2422,10 @@ function decSel(c, auto){ const r = $('#dcr'); if (!r) return; if (!auto){ SUB.d
 const loadDec = () => Promise.all([loadHS(), loadNames(), loadWv(), loadPe()]);
 // 手機：一檔一頁，左緣往右滑回上一頁
 async function vDec(c){ const M = $('#main'), q = SEQ, was = $(`[data-c="${CSS.escape(c)}"]`, M), kp = was ? dfOpen(was) : []; $('#ttl').textContent = c + ' ' + sname(c); if (!HSD) M.innerHTML = loading('讀取體檢分數…'); await loadDec(); if (SEQ !== q) return; $('#ttl').textContent = c + ' ' + sname(c); M.innerHTML = `<div data-c="${esc(c)}">${decCard(c)}</div>`; bindDec(M); dfBack(M, kp); }
-const DREF = () => { const n = HSD ? Object.keys(HSD.m).filter(c => HSD.m[c].s >= HS_BUY).length : 0; return `<div class="dxh">只是參考，點進去看</div><div class="drf"><button class="dfl" data-go="wind"><span><b>順風產業</b><small>48 個產業強弱、誰先漲</small></span>${evt(...WR.wind.tail)}</button>
+const DREF = () => { const n = HSD ? Object.keys(HSD.m).filter(c => HSD.m[c].s >= HS_BUY).length : 0; return `<div class="dxh">只是參考，點進去看</div><div class="drf"><button class="dfl" data-go="wind"><span><b>順風產業</b><small>48 個產業強弱、誰先漲</small></span>${evt(...WR.wind.tail, '', '贏過平均')}</button>
     <details class="df" id="dall"><summary><span><b>7 分以上的 ${n} 檔</b><small>全市場，不管產業順不順</small></span>${evt(WR.grp.buy[0], WR.grp.buy[1])}</summary><div class="dfb"></div></details>
     <button class="dfl" data-go="chip"><span><b>籌碼排行</b><small>外資、投信買賣超</small></span>${evt(null)}</button>
-    <details class="df" id="dhow"><summary><span><b>這些勝率怎麼來的？準嗎？</b><small>先看這裡再相信數字</small></span></summary><div class="dfb sub"><p><b>勝率都在五成上下。</b>這套規則不是每檔都會漲，是「漲的時候漲比較多」，所以一定要分散到 10 檔左右。照規則每月底檢查，2011 到 2026 年平均每年賺 14.5%，全部持有是 7.0%；16 年有 4 年虧錢，最大跌幅 30%。</p>
+    <details class="df" id="dhow"><summary><span><b>這些勝率怎麼來的？準嗎？</b><small>先看這裡再相信數字</small></span></summary><div class="dfb sub"><p><b>三種說法不一樣：</b>「勝率」是 3 個月後有漲；「贏過平均」是產業 1 個月後贏過全部產業的平均，「贏過同業」是 60 天後贏過同產業其他檔，後兩種都不是會漲的機率。</p><p><b>數字都在五成上下。</b>這套規則不是每檔都會漲，是「漲的時候漲比較多」，所以一定要分散到 10 檔左右。照規則每月底檢查，2011 到 2026 年平均每年賺 14.5%，全部持有是 7.0%；16 年有 4 年虧錢，最大跌幅 30%。</p>
       <p><b>體檢分數</b>：169 檔沒參與挑規則的股票，每月底算一次，看 3 個月後有沒有漲。<br><b>順風、逆風</b>：48 個產業，2013 到 2026 年，每 20 個交易日看一次，之後有沒有贏過平均。<br><b>股價 3 項</b>：414 檔，2011 到 2026 年，每月底看一次，看 3 個月後（含股息）。<br><b>起漲先後、本益比</b>：漲勢中的產業，2012 到 2026 年，每月底看一次，看 60 天後有沒有贏過同業。</p>
       <p><b>要打折看</b>：產業名單是用現在的公司回頭挑的，倒閉和下市的沒算到，數字會偏樂觀；也沒扣交易成本。標「未驗證」的，就是還沒有回測過，不要拿來當買賣理由。</p></div></details></div>`; };
 async function decView(){
@@ -2480,7 +2480,7 @@ const vlS = r => r.v.pe == null ? `<span class="sub">${r.v.loss ? '近四季虧�
 function thHtml(x, wide){
   const {W, L, K, up} = thRows(x), my = myStocks(), st = r => { if (!r.m) return '—'; const g = wvLag(W, r.m); return `<span class="${g[1]}">${g[0]}</span>${r.m[1] != null ? `<small>${wvDay(W, r.m[1])}</small>` : ''}`; }, hasF = L.some(r => r.v.gr != null), C = THC.filter(c => c[0] !== 'gr' || hasF), wait = ESTB && paired();
   const ar = k => K === k ? (up ? ' ▲' : ' ▼') : '', cell = {st, gain: r => `<span class="${wvC(r.gain)}">${wvP(r.gain)}</span>`, off: r => r.off == null ? '—' : r.off > -0.005 ? '在高點' : wvP(r.off), pe: vlS, g: vlG, gr: vlR};
-  return `${W ? `<h3>同產業誰先漲 ${evt(...WR.st.first)}</h3><p class="thp">${wvSay(W)}</p><div class="legend"><span style="--c:var(--im)">龍頭（起漲前成交最大）</span><span style="--c:var(--pri)">按住的那檔</span></div><svg class="wv" height="${wide ? 230 : 210}" role="img" aria-label="${esc(x.t)}同業股價疊圖"></svg><p class="sub wvr" aria-live="polite"></p>` : '<p class="sub">今天的走勢資料還沒算好，先看估值。</p>'}
+  return `${W ? `<h3>同產業誰先漲 ${evt(...WR.st.first, '', '贏過同業')}</h3><p class="thp">${wvSay(W)}</p><div class="legend"><span style="--c:var(--im)">龍頭（起漲前成交最大）</span><span style="--c:var(--pri)">按住的那檔</span></div><svg class="wv" height="${wide ? 230 : 210}" role="img" aria-label="${esc(x.t)}同業股價疊圖"></svg><p class="sub wvr" aria-live="polite"></p>` : '<p class="sub">今天的走勢資料還沒算好，先看估值。</p>'}
     <h3 style="margin-top:14px">每一檔 <span class="sub" style="font-weight:400">點股票看結論</span></h3>${wide ? '' : `<div class="tabsm">${C.map(([k, t]) => `<button data-k="${k}" class="${K === k ? 'on' : ''}">${t}${ar(k)}</button>`).join('')}</div>`}
     ${wide ? `<table class="wt2 tht"><thead><tr><th>股票</th><th class="ct">體檢</th>${W ? '<th class="ct">走勢</th>' : ''}${C.map(([k, t]) => `<th><button data-k="${k}" class="${K === k ? 'on' : ''}">${t}${ar(k)}</button></th>`).join('')}</tr></thead><tbody>${L.map(r => `<tr data-dec="${esc(r.q[0])}"><td><b>${esc(r.q[0])} ${esc(r.q[1])}</b>${myTag(my[r.q[0]])}<small>收盤 ${fp(r.q[2])}</small></td><td class="ct">${hsTag(r.q[0]) || '—'}</td>${W ? `<td class="ct">${r.m ? wvSpark(W, r.m) : ''}</td>` : ''}${C.map(([k]) => `<td>${cell[k](r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
       : L.map(r => `<div class="thr" data-dec="${esc(r.q[0])}"><div class="h"><div><b>${esc(r.q[0])} ${esc(r.q[1])}</b> ${hsTag(r.q[0])}${myTag(my[r.q[0]])}<div class="sub">收盤 ${fp(r.q[2])}</div></div>${r.m ? wvSpark(W, r.m) : ''}</div><div class="g">${C.map(([k, t]) => `<div><span>${t}</span>${cell[k](r)}</div>`).join('')}</div></div>`).join('')}
@@ -2522,7 +2522,7 @@ function vlCard(c){
   return `<div class="grid2" style="margin-top:0">${k('近四季本益比', v.pe4 == null ? (v.loss ? '近四季虧損' : '—') : v.pe4.toFixed(1) + ' 倍')}${k('隱含成長', v.g == null ? '—' : (v.g * 100).toFixed(1) + '%', v.g == null ? '' : v.g4 ? '用近四季獲利' : `用 ${v.y0} 年預估`)}${f ? k(`${v.y1} 年本益比`, v.pe1 ? v.pe1.toFixed(1) + ' 倍' : '預估虧損') + k('法人預估成長', v.gr == null ? '—' : `${v.gr > 0 ? '+' : ''}${(v.gr * 100).toFixed(0)}%`, `${v.low ? '今年基期低，數字被放大；' : ''}${ymd8(v.d2)} 更新${v.old ? '，超過半年' : ''}`) : ''}</div>
     <p style="margin:10px 0 0">${v.g == null ? (v.loss ? '近四季是虧損的，本益比和隱含成長算不出來。' : '沒有足夠的獲利資料。') : v.hot ? '🟡 股價需要的成長，不低於法人預估，期待已經先反映，要多查證。' : `現在的股價，需要每年成長約 ${Math.round(v.g * 100)}%、連續 5 年才撐得起來。${v.low && !v.g4 ? `但 ${v.y0} 年預估獲利很少，這個數字會被放大，參考性低。` : ''}`}</p>
     ${f ? '' : `<p class="sub">${!paired() ? '配對後會多出法人預估。' : ESTB ? '正在讀你的法人預估紀錄…' : ESTE ? '法人預估讀不到，稍後再試。' : '你的法人預估紀錄裡沒有這檔。'}</p>`}
-    ${evd(WR.pe[0], WR.pe[1], '本益比最低的三分之一，60 天後贏過同業的比例。跟全部差不多，所以便宜不是買進理由。', WR.st.all, null, '本益比最低的')}${f ? evn('法人預估的成長和上下修還沒回測過') + `<button class="btn sm g" data-est="${esc(c)}" style="margin-top:8px">看法人上下修紀錄 ›</button>` : ''}`;
+    ${evd(WR.pe[0], WR.pe[1], '本益比最低的三分之一，60 天後贏過同業的比例。跟全部差不多，所以便宜不是買進理由。', WR.st.all, null, '本益比最低的', '贏過同業')}${f ? evn('法人預估的成長和上下修還沒回測過') + `<button class="btn sm g" data-est="${esc(c)}" style="margin-top:8px">看法人上下修紀錄 ›</button>` : ''}`;
 }
 
 // ====================== 資訊（法人預估／產業研究包／報告）======================
