@@ -213,6 +213,8 @@ def fm(dataset, code, start):
 def pick(rows, types, names):
     o = {}
     for r in rows:
+        if str(r.get("type")).endswith("_per"):     # 同名的「佔資產百分比」，不是金額
+            continue
         if r.get("type") in types or r.get("origin_name") in names:
             d = str(r["date"])[:10]
             if d not in o and r.get("value") is not None:
@@ -245,7 +247,7 @@ def update_fin(fin, order, now, budget):
 
     def need(c):
         f = fin.get(c)
-        if not f:
+        if not f or any(v[3] is not None and 0 < v[3] <= 100 for v in f["q"].values()):   # 存貨存成百分比的要重抓
             return 0
         have = max(f["q"], default="")
         if have >= soon or (now.date() - dt.date.fromisoformat(f["t"])).days < (3 if have < due else 6):
