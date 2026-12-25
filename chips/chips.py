@@ -13,6 +13,7 @@ Atlas 每日籌碼資料（給手機 App 讀）
   theme.json         48 個產業的順風／普通／逆風和成分股（算法在 themes.py）
   desk.json          優分析決策台用的產業資料（由 desk_flow.js 產生，算法在 userscript 裡）
   desk_wave.json     決策台「同產業誰先漲」的走勢（同上）
+  pe.json            每檔近四季本益比、每股盈餘（由 pe.py 產生）
 單位：法人／成交量＝張（1000 股），融資券＝張，金額＝億元
 """
 from __future__ import annotations

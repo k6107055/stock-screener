@@ -42,6 +42,10 @@ jobs:
       - name: 抓籌碼
         run: python chips/chips.py chips-out
 
+      - name: 近四季本益比（抓不到就沿用上一份）
+        run: python chips/pe.py chips-out
+        continue-on-error: true
+
       - name: 決策台的產業資料先算好（算不出來就不放檔案，決策台會自己算）
         run: node chips/desk_flow.js chips-out || rm -f chips-out/desk.json
 
