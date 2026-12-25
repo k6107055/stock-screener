@@ -23,44 +23,21 @@ def page(url):
         time.sleep(5 * (k + 1))
     return None
 
-def revs():
-    rev, prev = {}, {}
-    for i in range(2012 * 12, 2026 * 12 + 11):
-        y, m, out = i // 12 - 1911, i % 12 + 1, {}
-        for mk in ("sii", "otc"):
-            U = f"https://mopsov.twse.com.tw/nas/t21/{mk}/t21sc03_{y}_{m}"
-            H1 = [h for h in (page(f"{U}_{k}.html") for k in (0, 1)) if h] or [h for h in [page(f"{U}.html")] if h]
-            time.sleep(1)
-            for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", "".join(H1), re.S | re.I):
-                td = [re.sub(r"<[^>]+>|&nbsp;", "", x).strip() for x in re.findall(r"<td[^>]*>(.*?)(?=<td|</td|$)", tr, re.S | re.I)]
-                if len(td) >= 7 and td[0] in want:
-                    v, p = CH.num(td[2]), CH.num(td[4])
-                    if v is not None: out[td[0]] = int(v)
-                    if i // 12 == 2013 and p is not None: prev.setdefault(H.ym(i - 12), {})[td[0]] = int(p)
-        rev[H.ym(i)] = out
-        if m == 12: log("營收", H.ym(i), len(out), "檔"); save("rev.json", rev)
-    for k, v in prev.items(): rev[k] = {**rev.get(k, {}), **v}
-    save("rev.json", rev); log("營收完成", len(rev), "個月")
-
-def fins():
-    fin, n = {}, 0
+def inv():
+    """只重抓存貨：FinMind 同一季有金額和「佔資產百分比」兩筆，名稱都叫存貨，要排除類型結尾是 _per 的"""
+    out, n = {}, 0
     for c in codes:
-        while True:
-            if n % 20 == 0:
-                left = H.fm_left()
-                if left is not None and left < H.KEEP_FREE + 45: log(f"季報 {len(fin)}／{len(codes)}，額度剩 {left}，等 5 分鐘"); time.sleep(300); continue
-            break
-        n += 1
+        while n % 20 == 0:
+            left = H.fm_left()
+            if left is None or left >= H.KEEP_FREE + 25: break
+            log(f"存貨 {len(out)}／{len(codes)}，額度剩 {left}，等 5 分鐘"); time.sleep(300)
+        n += 1; b = None
         for _ in range(12):
-            try:
-                a = H.fm("TaiwanStockFinancialStatements", c, "2012-01-01"); b = H.fm("TaiwanStockBalanceSheet", c, "2012-01-01"); break
+            try: b = H.fm("TaiwanStockBalanceSheet", c, "2012-01-01"); break
             except H.Quota: log("額度用完，等 10 分鐘"); time.sleep(600)
-        else: a = b = None
-        if a is None or b is None: log("抓不到", c); continue
-        rv = H.pick(a, ("Revenue", "OperatingRevenue"), ("營業收入", "營業收入合計")); gp = H.pick(a, ("GrossProfit",), ("營業毛利（毛損）", "營業毛利（毛損）淨額"))
-        op = H.pick(a, ("OperatingIncome",), ("營業利益（損失）", "營業利益")); iv = H.pick(b, ("Inventories",), ("存貨", "存貨合計"))
-        fin[c] = {q: [rv.get(q), gp.get(q), op.get(q), iv.get(q)] for q in sorted(set(rv) | set(iv))}
-        if len(fin) % 50 == 0: log("季報", len(fin)); save("fin.json", fin)
-    save("fin.json", fin); log("季報完成", len(fin), "檔")
+        if b is None: log("抓不到", c); continue
+        if n == 1: log(sorted({(r["type"], r["origin_name"]) for r in b if "存貨" in r["origin_name"] or "nventor" in r["type"]}))
+        out[c] = H.pick([r for r in b if not str(r["type"]).endswith("_per")], ("Inventories",), ("存貨", "存貨合計"))
+    save("inv.json", out); log("存貨完成", len(out), "檔")
 
-t = threading.Thread(target=revs); t.start(); fins(); t.join()
+inv()
