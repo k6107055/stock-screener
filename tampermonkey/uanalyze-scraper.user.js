@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         優分析小助理抓取器（股票檔案小幫手）
 // @namespace    stock-file-helper
-// @version      1.10.0
+// @version      1.11.0
 // @description  新裝的電腦預設「只抓報告」：LINE 傳「報告 3167」才抓那一檔，其他時間不讀優分析；原本就裝好的電腦維持完整功能。① LINE 傳「報告 3167」時抓小助理 20 個分類（v1.9 配合優分析改版：POST＋lab/affiliated/single）② 每 10 分鐘收集「小助理更新重點」交給 Apps Script（追蹤推播、雷達、歷史紀錄）
 // @match        https://pro.uanalyze.com.tw/*
 // @match        https://*.uanalyze.com.tw/*
@@ -24,7 +24,7 @@
   'use strict';
 
   // ================= v1.10 兩種用法 =================
-  // report（只抓報告）：LINE 有「報告」工作才抓那一檔。不收集小助理更新、不往回翻、不自動登入，每天有檔數上限。新安裝的電腦預設用這個。
+  // report（只抓報告）：LINE 有「報告」工作才抓那一檔。不收集小助理更新、不往回翻，每天有檔數上限。被登出時，有報告在等才自動登入（要先在選單存帳密）。新安裝的電腦預設用這個。
   // full（完整）：原本的全部功能。已經設定過小幫手網址的電腦自動沿用，行為不變。
   // 兩種用法都一樣：優分析拒絕（403／429）或連續沒有回應，就整個停 1 小時，不重試。
   const MODE = (() => {
@@ -46,7 +46,7 @@
   // 帳號密碼：Edge 右上角竄改猴圖示 → 這個腳本底下「設定優分析自動登入」，只存在這台電腦的竄改猴裡。
   const AL_KEY = 'uaAutoLoginAt', RET_KEY = 'uaReturnUrl';
   const alRecent = () => Date.now() - (+GM_getValue(AL_KEY, 0)) < 5 * 60 * 1000;
-  if (!REPORT_ONLY) GM_registerMenuCommand('設定優分析自動登入', () => {
+  GM_registerMenuCommand('設定優分析自動登入', () => {
     const mode = prompt('登入方式：輸入 1＝帳號密碼、2＝Google 登入、3＝LINE 登入、0＝不要自動登入', GM_getValue('uaLoginMode', '1'));
     if (mode === null) return;
     GM_setValue('uaLoginMode', mode.trim());
@@ -57,7 +57,7 @@
       if (pw === null) return;
       GM_setValue('uaLoginId', id.trim()); GM_setValue('uaLoginPw', pw);
     }
-    alert('已儲存。被登出時會照規則自動登入。');
+    alert(REPORT_ONLY ? '已儲存。被登出而且有報告在等的時候，會先用 LINE 通知，3 分鐘後才自動登入。' : '已儲存。被登出時會照規則自動登入。');
   });
   if (!REPORT_ONLY) GM_registerMenuCommand('立刻測試自動登入', () => { GM_setValue(AL_KEY, Date.now()); GM_setValue(RET_KEY, location.href); location.reload(); });
 
@@ -89,6 +89,10 @@
     if (pw && GM_getValue('uaLoginPw', '') && (mode === '1' || mode === '3')) {   // v1.8 新登入頁沒有 LINE 登入 → 有帳密就用帳密
       const id = GM_getValue('uaLoginId', ''), pass = GM_getValue('uaLoginPw', '');
       if (!id || !pass) return false;
+      if (REPORT_ONLY) {   // v1.11 每次登入只送一次密碼，密碼錯了不會一直試
+        if (GM_getValue('uaAlSent', 0) === GM_getValue(AL_KEY, 0)) return true;
+        GM_setValue('uaAlSent', GM_getValue(AL_KEY, 0));
+      }
       const user = [...document.querySelectorAll('input')].filter(i => i !== pw && i.offsetParent !== null && /text|email|tel/.test(i.type || 'text'))[0];
       if (user) setVal(user, id);
       setVal(pw, pass);
@@ -111,22 +115,65 @@
     return false;
   }
 
+  // v1.11 只抓報告：被登出而且有報告在等 → 先 LINE 通知，3 分鐘後才登入。半夜、沒報告、休息中、今天到上限都不登入。
+  // ask(q)＝問 Apps Script，go()＝開始登入。每一輪都重新確認還有沒有報告在等，別的分頁已經接走就取消。
+  const pendJob = () => { try { const p = JSON.parse(GM_getValue('uaPendingJob', 'null')); return p && Date.now() - (p.at || 0) < 20 * 60 * 1000 ? p : null; } catch (e) { return null; } };
+  const loginTries = () => { try { return JSON.parse(GM_getValue('uaLoginTries3', '[]')).filter(t => Date.now() - t < 6 * 3600 * 1000); } catch (e) { return []; } };
+  const canAutoLogin = () => { const m = GM_getValue('uaLoginMode', '1'); return (m === '2' || !!GM_getValue('uaLoginPw', '')) && m !== '0' && loginTries().length < 2; };   // 6 小時內最多試 2 次
+  let loginBusy = false;
+  async function reportLogin(ask, go) {
+    if (loginBusy) return;
+    loginBusy = true;
+    try { await reportLoginStep(ask, go); } finally { loginBusy = false; }
+  }
+  async function reportLoginStep(ask, go) {
+    if (!canAutoLogin() || restLeft()) return;
+    const clear = () => { GM_setValue('uaWaitSince', 0); GM_setValue('uaWarnAt', 0); };
+    if (!pendJob()) {
+      if (usedToday() >= dayCap()) return clear();
+      const r = await ask('action=hasJob');
+      if (!(r && r.jobs > 0)) return clear();
+      const since = +GM_getValue('uaWaitSince', 0) || 0;
+      if (!since || Date.now() - since > 30 * 60 * 1000) { GM_setValue('uaWaitSince', Date.now()); return; }
+      if (Date.now() - since < 40 * 1000) return;                      // 先等 40 秒：如果別的分頁已經登入，報告會被接走
+    }
+    const warned = +GM_getValue('uaWarnAt', 0) || 0;
+    if (!warned || Date.now() - warned > 30 * 60 * 1000) { GM_setValue('uaWarnAt', Date.now()); ask('action=uaAlert&what=relogin'); return; }
+    if (Date.now() - warned < 3 * 60 * 1000) return;
+    clear();
+    GM_setValue('uaLoginTries3', JSON.stringify(loginTries().concat(Date.now())));
+    GM_setValue(AL_KEY, Date.now());
+    go();
+  }
+
   // v1.8 優分析改版：被登出時 pro 會被導到 store.uanalyze.com.tw（首頁或 /login）。
   // 在 store 上也照規則判斷要不要自動登入，並直接打開登入頁，不再靠點「登入 / 註冊」按鈕。
   const LOGIN_URL = 'https://store.uanalyze.com.tw/login?redirect_uri=' + encodeURIComponent('https://pro.uanalyze.com.tw/lab/dashboard');
   if (location.hostname === 'store.uanalyze.com.tw') {
     const goLogin = () => { if (!GM_getValue(RET_KEY, '')) GM_setValue(RET_KEY, 'https://pro.uanalyze.com.tw/lab/dashboard'); if (location.pathname !== '/login') location.href = LOGIN_URL; };
+    const url = GM_getValue('cfgUrl', ''), key = GM_getValue('cfgKey', '');
+    // v1.11 抓到一半被登出、又沒辦法自動登入：馬上回報，不要讓那份報告卡住
+    const failPend = why => {
+      const p = pendJob(); if (!p || !url) return;
+      GM_setValue('uaPendingJob', 'null'); GM_setValue('uaNeedLogin', '');
+      GM_xmlhttpRequest({ method: 'POST', url: url + '?action=submitJob&key=' + encodeURIComponent(key), data: JSON.stringify({ jobId: p.job.id, error: why }), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, anonymous: true, timeout: 60000, onload: () => {}, onerror: () => {}, ontimeout: () => {} });
+    };
     if (alRecent()) {
       goLogin();
       let n = 0; const iv = setInterval(() => { n++; if (loginStep() || n > 20) clearInterval(iv); }, 1500);
+      if (REPORT_ONLY) setTimeout(() => failPend('自動登入優分析沒有成功，請在裝抓取器的電腦（Chrome）自己登入一次，並檢查選單裡存的帳密'), 60 * 1000);
       return;
     }
-    const url = GM_getValue('cfgUrl', ''), key = GM_getValue('cfgKey', '');
     const ask = (q) => new Promise(res => GM_xmlhttpRequest({ method: 'GET', url: url + '?' + q + '&key=' + encodeURIComponent(key), anonymous: true, timeout: 30000,
       onload: r => { try { res(JSON.parse(r.responseText)); } catch (e) { res({}); } }, onerror: () => res({}), ontimeout: () => res({}) }));
     async function storeTick() {
       const mode = GM_getValue('uaLoginMode', '1');
-      if (REPORT_ONLY) return;                                         // v1.10 只抓報告：不自動登入，免得把手機踢掉
+      if (REPORT_ONLY) {
+        if (!url) return;
+        if (!canAutoLogin()) { failPend('優分析被登出了，請在裝抓取器的電腦（Chrome）重新登入優分析'); return; }
+        await reportLogin(ask, () => { GM_setValue('uaTagBefore', ''); goLogin(); if (location.pathname === '/login') { let n = 0; const iv = setInterval(() => { n++; if (loginStep() || n > 20) clearInterval(iv); }, 1500); setTimeout(() => failPend('自動登入優分析沒有成功，請自己登入一次，並檢查選單裡存的帳密'), 60 * 1000); } });
+        return;
+      }
       if (!url || mode === '0' || !GM_getValue('uaLoginPw', '') && mode === '1') return;
       const tries = JSON.parse(GM_getValue('uaLoginTries2', '[]')).filter(t => Date.now() - t < 3600 * 1000);
       if (tries.length >= 3) return;                                   // 1 小時內最多試 3 次
@@ -367,7 +414,11 @@
     if (!amLeader()) { status('待機（另一個優分析分頁負責中，這頁可以關掉）', '#6e7781'); return; }
     if (!cookies().access_token) {
       status('優分析未登入，請重新登入', '#b62324');
-      if (REPORT_ONLY) return;
+      if (REPORT_ONLY) {
+        if (pendJob() && !canAutoLogin()) await proFail('優分析被登出了，請在裝抓取器的電腦（Chrome）重新登入優分析');
+        else try { await proLogin(); } catch (e) {}
+        return;
+      }
       try { await maybeAutoLogin(); } catch (e) {}
       // v1.3.1 被登出時通知 LINE（每 6 小時最多一次）
       try {
@@ -375,6 +426,11 @@
         if (Date.now() - last > 6 * 3600 * 1000) { localStorage.setItem('uaLogoutAlert', String(Date.now())); gas('GET', { action: 'uaAlert', key: KEY, what: 'logout' }).catch(() => {}); }
       } catch (e) {}
       return;
+    }
+    // v1.11 登入憑證失效、已經在等自動登入：不再讀優分析；如果你自己登入了（憑證換新）就取消，直接接著做
+    if (REPORT_ONLY && GM_getValue('uaNeedLogin', '')) {
+      if (!pendJob() || GM_getValue('uaNeedLogin', '') !== tokenTag()) { GM_setValue('uaNeedLogin', ''); GM_setValue('uaWarnAt', 0); }
+      else { status('優分析被登出，有報告在等，3 分鐘後自動登入', '#8250df'); try { await proLogin(); } catch (e) {} return; }
     }
     if (restLeft()) { status('優分析剛才沒有回應，休息中，還有 ' + Math.ceil(restLeft() / 60000) + ' 分鐘', '#6e7781'); return; }   // 不領工作 → Apps Script 自動改由雲端寫
     busy = true;
@@ -402,6 +458,10 @@
           status(res.job.code + ' 登入過期，重新整理後繼續…', '#8250df');
           setTimeout(() => location.reload(), 1500);
           return;
+        }
+        if (canAutoLogin()) {   // 重新整理也沒用＝真的被登出 → 通知後自動登入，回來接著做
+          GM_setValue('uaPendingJob', JSON.stringify(pend)); GM_setValue('uaNeedLogin', tokenTag());
+          await proLogin(); return;
         }
         result = { jobId: res.job.id, error: '優分析登入過期，請在裝抓取器的電腦（Chrome）重新登入優分析' };
       } else if (result.error === 'AUTH') {
@@ -566,6 +626,17 @@
 
   // ---- 自動登入的判斷（在主頁面、而且偵測到未登入時呼叫）----
   function inNight() { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return m >= 30 && m <= 450; }
+  // 分辨登入憑證有沒有換新，只存一個算出來的數字，不存憑證本身
+  function tokenTag() { let h = 5381; for (const c of String(cookies().access_token || '')) h = (h * 33 + c.charCodeAt(0)) >>> 0; return 't' + h; }
+  function proLogin() {
+    return reportLogin(q => gas('GET', Object.assign({ key: KEY }, Object.fromEntries(new URLSearchParams(q)))).catch(() => ({})),
+      () => { GM_setValue(RET_KEY, location.href); GM_setValue('uaTagBefore', cookies().access_token ? tokenTag() : ''); status('自動登入中…', '#8250df'); location.href = LOGIN_URL; });
+  }
+  // 抓到一半的那份報告做不下去 → 馬上回報，不要卡住
+  async function proFail(why) {
+    const p = pendJob(); GM_setValue('uaPendingJob', 'null'); GM_setValue('uaNeedLogin', '');
+    if (p) await gas('POST', { action: 'submitJob', key: KEY }, { jobId: p.job.id, error: why }).catch(() => {});
+  }
   async function maybeAutoLogin() {
     if (REPORT_ONLY) return;
     const mode = GM_getValue('uaLoginMode', '1');
@@ -595,7 +666,11 @@
   // 登入後回到原本的頁面
   (function () {
     const ret = GM_getValue(RET_KEY, '');
-    if (ret && cookies().access_token && alRecent()) { GM_setValue(RET_KEY, ''); GM_setValue(AL_KEY, 0); localStorage.removeItem('uaLoginTries');
+    // v1.11 登入頁直接跳回來、憑證沒換新＝其實沒登入成功，不能當成功（不然會一直重來）
+    if (REPORT_ONLY && ret && cookies().access_token && alRecent() && GM_getValue('uaTagBefore', '') === tokenTag()) {
+      GM_setValue(RET_KEY, ''); GM_setValue(AL_KEY, 0);
+      proFail('自動登入優分析沒有成功，請在裝抓取器的電腦（Chrome）自己登入一次');
+    } else if (ret && cookies().access_token && alRecent()) { GM_setValue(RET_KEY, ''); GM_setValue(AL_KEY, 0); localStorage.removeItem('uaLoginTries'); GM_setValue('uaLoginTries3', '[]'); GM_setValue('uaNeedLogin', '');
       gas('GET', { action: 'uaAlert', key: KEY, what: 'loggedin' }).catch(() => {});
       if (location.href !== ret) location.href = ret; }
     else if (!cookies().access_token && alRecent()) { let n = 0; const iv = setInterval(() => { n++; if (loginStep() || n > 15) clearInterval(iv); }, 1500); }
