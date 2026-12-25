@@ -1,7 +1,8 @@
 // Atlas：畫面檔存在手機 → 打開瞬間出現；新版在背景更新
+// v45：「先研究」加入普通產業、避開逆風；7 分以上但逆風改成先不動（13 年回測）。
 // v43：產業的「勝率」改標「贏過平均」，同業比較改標「贏過同業」。
 // v42：選股第一頁改成「今天決定」（結論＋3 個理由、附回測勝率），同產業誰先漲、估值。
-const V = 'atlas-shell-v44';
+const V = 'atlas-shell-v45';
 const SHELL = ['./icon-180.png', './icon-192.png', './icon-512.png', './manifest.webmanifest', './lwc-4.1.3.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(async c => {

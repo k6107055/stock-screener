@@ -458,7 +458,7 @@ button.wd{display:flex;width:100%;align-items:center;gap:10px;padding:10px 0;bor
 .dmore{grid-column:1/-1}.dmore summary{font-size:13.5px;color:var(--pri);padding:6px 0;cursor:pointer}
 .dv,.dv.up,.dv.down{color:var(--tx)}.dv{border-left:5px solid var(--line)}.dv.up{border-left-color:var(--up)}.dv.down{border-left-color:var(--down)}.dvh{display:flex;justify-content:space-between;gap:10px;font-size:15px}.dvh .px{white-space:nowrap;font-variant-numeric:tabular-nums}.dvt{font-size:32px;font-weight:700;line-height:1.25;margin-top:6px}.dv.up .dvt{color:var(--up)}.dv.down .dvt{color:var(--down)}.dv p{margin:2px 0 0;font-size:14.5px;color:var(--sub)}
 .dr{display:flex;gap:11px;padding:12px 0;border-top:1px solid var(--line)}.drs h3+.dr{border-top:0;padding-top:2px}.dr>i{flex:none;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:13px;font-weight:700;line-height:24px;text-align:center;background:var(--bg);color:var(--sub)}.dr>i.y{background:var(--upbg);color:var(--up)}.dr>i.n{background:var(--downbg);color:var(--down)}.dr>div{flex:1;min-width:0}.dr b{font-size:15.5px}.dr p{margin:2px 0 0;font-size:14px;color:var(--sub);line-height:1.5}
-.dxh{font-size:13px;font-weight:700;color:var(--sub);margin:4px 4px 8px}.df,.dfl{display:block;width:100%;background:var(--card);border:0;border-radius:12px;margin-bottom:8px;color:var(--tx);font:inherit;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.05)}.df>summary,.dfl{display:flex;align-items:center;gap:8px;padding:12px 14px;list-style:none;cursor:pointer}.df>summary::-webkit-details-marker{display:none}.df>summary>span:first-child,.dfl>span:first-child{flex:1;min-width:0}.df>summary b,.dfl b{display:block;font-size:15px;font-weight:600}.df>summary small,.dfl small{display:block;font-size:12.5px;color:var(--sub)}.df>summary::after{content:'▾';color:var(--sub)}.df[open]>summary::after{content:'▴'}.dfl::after{content:'›';color:var(--sub);font-size:18px}
+.evd+.pks2{margin-top:10px}.dxh{font-size:13px;font-weight:700;color:var(--sub);margin:4px 4px 8px}.df,.dfl{display:block;width:100%;background:var(--card);border:0;border-radius:12px;margin-bottom:8px;color:var(--tx);font:inherit;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.05)}.df>summary,.dfl{display:flex;align-items:center;gap:8px;padding:12px 14px;list-style:none;cursor:pointer}.df>summary::-webkit-details-marker{display:none}.df>summary>span:first-child,.dfl>span:first-child{flex:1;min-width:0}.df>summary b,.dfl b{display:block;font-size:15px;font-weight:600}.df>summary small,.dfl small{display:block;font-size:12.5px;color:var(--sub)}.df>summary::after{content:'▾';color:var(--sub)}.df[open]>summary::after{content:'▴'}.dfl::after{content:'›';color:var(--sub);font-size:18px}
 .dfb{padding:0 14px 14px;font-size:14px}.dfb p{margin:6px 0}.dfb:empty{display:none}.drf .df,.drf .dfl{background:var(--bg);box-shadow:none}.drf .evt{background:var(--card)}.drf .dch{background:var(--card)}
 .dsz{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.dso{margin-top:10px}.dso>div{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .wv{display:block;width:100%;touch-action:pan-y;cursor:crosshair}.wv text{font-size:11.5px;fill:var(--sub)}.wvr{min-height:2.9em;margin:4px 0 0!important}.wvs{display:block;width:120px;height:34px;flex:none}.im{color:var(--im);font-weight:700}.thp{margin:0 0 6px;font-size:14px;line-height:1.55}
@@ -2141,7 +2141,7 @@ const hsOf = c => (HSD && HSD.m[c]) || null;
 const wdOf = c => (WDD && WDD.m[c]) || null;
 const WD_N = {tail: ['順風', 'up'], side: ['普通', 'flat'], head: ['逆風', 'down']};
 // 結論跟決策台一樣。持股：4 分以下賣。沒持有：7 分以上買；4 分以下或產業逆風先移開；其他繼續觀察
-const hsVer = (c, held) => { const n = (hsOf(c) || {}).s, x = wdOf(c); return n == null ? ['資料不足，不判斷', 'flat'] : held ? (n <= HS_SELL ? ['符合賣出條件', 'down'] : ['續抱', 'up']) : n >= HS_BUY ? ['符合買進條件', 'up'] : n <= HS_SELL || (x && x.w === 'head') ? ['先移開', 'down'] : ['繼續觀察', 'flat']; };
+const hsVer = (c, held) => { const n = (hsOf(c) || {}).s, x = wdOf(c); return n == null ? ['資料不足，不判斷', 'flat'] : held ? (n <= HS_SELL ? ['符合賣出條件', 'down'] : ['續抱', 'up']) : n >= HS_BUY ? (x && x.w === 'head' ? ['合格，但產業逆風', 'flat'] : ['符合買進條件', 'up']) : n <= HS_SELL || (x && x.w === 'head') ? ['先移開', 'down'] : ['繼續觀察', 'flat']; };
 const hsK = n => n == null ? '' : n >= HS_BUY ? 'g' : n <= HS_SELL ? 'b' : '';
 const hsTag = c => { const o = hsOf(c); return o && o.s != null ? `<span class="hs ${hsK(o.s)}">${o.s} 分</span>` : ''; };
 const wdTag = c => { const x = wdOf(c); return x ? `<span class="pill ${WD_N[x.w][1]} wp">${esc(x.t)}・${WD_N[x.w][0]}</span>` : ''; };
@@ -2169,13 +2169,13 @@ function hsCardHtml(code, fold){
   return `<h3>🩺 8 分體檢 ${wdTag(code)}<span class="sub" style="margin-left:auto;font-weight:400">${esc(mdS(HSD.d))} 收盤</span></h3>
     <div class="hsv ${k}"><b>${o.s == null ? '—' : o.s}<small>/8</small></b><div><div class="mid">${t}</div><div class="hsb">${[...o.parts].map(x => `<i class="${x === '1' ? 'on' : ''}"></i>`).join('')}</div></div></div>${o.s == null ? evn('資料不全，不給結論') : evScore(o.s)}<button class="btn sm g" data-dec="${esc(code)}" style="margin-top:8px">看結論和 3 個理由 ›</button>
     ${fold ? `<details class="wg hsf"><summary><h3>看 8 個條件</h3></summary>` : ''}<div class="hcs"><div><div class="sub hch">公司生意</div>${L.slice(0, 5).map(li).join('')}</div><div><div class="sub hch">股價</div>${L.slice(5).map(li).join('')}
-      <div class="sub" style="margin-top:8px;line-height:1.6">${held ? '4 分以下符合賣出條件' : '7 分以上符合買進條件；4 分以下或產業逆風先移開'}。每個月底看一次就好。單檔 3 個月後上漲的機率約五成，要分散，不要押一檔。</div></div></div>${fold ? '</details>' : ''}`;
+      <div class="sub" style="margin-top:8px;line-height:1.6">${held ? '4 分以下符合賣出條件' : '7 分以上、產業不逆風才符合買進條件；7 分以上但逆風先等；其他逆風或 4 分以下先移開'}。每個月底看一次就好。單檔 3 個月後上漲的機率約五成，要分散，不要押一檔。</div></div></div>${fold ? '</details>' : ''}`;
 }
 function hsModal(code){ modal(code + ' ' + sname(code), hsCardHtml(code)); $$('.mask [data-dec]').forEach(b => b.onclick = () => { $$('.mask').forEach(m => m.remove()); openDec(code); }); }
 // 一群股票的體檢總表（自選、庫存）
 function hsListHtml(codes, held, open){
   const G = [[], [], [], []], my = held ? {} : myStocks();
-  codes.filter(c => /^[1-9]\d{3}$/.test(c)).forEach(c => { G[{'資料不足，不判斷': 3, '續抱': 1, '符合買進條件': 1, '繼續觀察': 2}[hsVer(c, held)[0]] || 0].push(c); });
+  codes.filter(c => /^[1-9]\d{3}$/.test(c)).forEach(c => { G[{'資料不足，不判斷': 3, '續抱': 1, '符合買進條件': 1, '繼續觀察': 2, '合格，但產業逆風': 2}[hsVer(c, held)[0]] || 0].push(c); });
   if (!(G[0].length + G[1].length + G[2].length + G[3].length)) return '';
   const by = (a, b) => ((hsOf(b) || {}).s || 0) - ((hsOf(a) || {}).s || 0);
   const row = c => `<div class="hl2" data-code="${esc(c)}">${hsTag(c) || '<span class="hs">—</span>'}<div class="l"><b>${cn(c)}</b>${my[c] === 'h' ? myTag('h') : ''}<div class="sub">${hsWhy(c) || '還沒有分數'}</div></div>${wdTag(c)}</div>`;
@@ -2184,7 +2184,7 @@ function hsListHtml(codes, held, open){
   const sum = [[N[1], G[1]], held ? null : ['繼續觀察', G[2]], [N[0], G[0]]].filter(x => x && x[1].length).map(x => `${x[0]} ${x[1].length}`).join('・') || '還沒有分數';
   return `<details class="card wg hsl"${open ? ' open' : ''}><summary><h3>🩺 體檢 <span class="sub" style="font-weight:400">${sum}</span></h3></summary>
     ${held ? sec(N[0], 'b', G[0]) + sec(N[1], 'g', G[1]) : sec(N[1], 'g', G[1]) + sec(N[0], 'b', G[0]) + sec('繼續觀察', '', G[2])}${sec('沒有分數', '', G[3])}
-    <div class="sub" style="margin-top:8px">滿分 8 分：7 分以上符合買進條件，${held ? '4 分以下符合賣出條件' : '4 分以下或產業逆風先移開（等變好再加回來）'}。${HSD ? esc(mdS(HSD.d)) + ' 收盤。' : ''}規則算出的結果，不是投資建議。</div></details>`;
+    <div class="sub" style="margin-top:8px">滿分 8 分：${held ? '4 分以下符合賣出條件' : '7 分以上、產業不逆風才符合買進條件；7 分以上但逆風先等；其他逆風或 4 分以下先移開（等變好再加回來）'}。${HSD ? esc(mdS(HSD.d)) + ' 收盤。' : ''}規則算出的結果，不是投資建議。</div></details>`;
 }
 let HSO = {};   // 記住總表是打開還是收起來
 function paintHsl(box, codes, held){
@@ -2199,7 +2199,8 @@ const WD_S = {in: '法人持續買', turn: '法人剛轉買', fade: '法人買�
 const wdYi = v => `<span class="${cls(v)}">${sgn(v)}${fmt(v, Math.abs(v) < 10 ? 1 : 0)} 億</span>`;
 const wdNew = x => x.pw && x.pw !== x.w ? (x.w === 'tail' ? '<span class="tag h">本週新進</span>' : x.pw === 'tail' ? '<span class="tag">剛掉出順風</span>' : '') : '';
 const wdMem = x => x.m.slice().sort((a, b) => { const p = hsOf(a[0]), q = hsOf(b[0]), f = o => o && o.s != null ? o.s : -1; return f(q) - f(p) || (b[4] == null ? -1e9 : b[4]) - (a[4] == null ? -1e9 : a[4]); });
-// 每個順風產業挑分數最高的一檔（7 分以上），避免全押同一個產業
+// 順風、普通產業各挑分數最高的一檔（7 分以上），避開逆風，也避免全押同一個產業
+const wdOk = D => ['tail', 'side'].flatMap(w => D.th.filter(x => x.w === w));
 const wdPicks = T => T.map(x => { const a = x.m.map(q => [q, hsOf(q[0])]).filter(z => z[1] && z[1].s >= HS_BUY).sort((p, q) => q[1].s - p[1].s || (q[1].y3 || 0) - (p[1].y3 || 0))[0]; return a && {x, q: a[0], o: a[1]}; }).filter(Boolean);
 function wdRow(x, my){
   const mine = x.m.filter(q => my[q[0]]);
@@ -2227,6 +2228,7 @@ const wdHow = `<details class="card wg how"><summary><h3>怎麼算的？準嗎�
       <b>順風</b>：近半年強弱排在前 30%、產業自己也在漲、法人沒有持續賣。<br><b>逆風</b>：法人 5 日和 20 日都在賣，或強弱排在後 30%。<br>
       <b>過去 14 年</b>：之後一個月，順風產業平均比全部產業多 0.87%，逆風少 0.54%。差距不大，而且產業名單是用現在的公司回頭挑的，實際效果要再打折。<br>
       <b>8 分體檢</b>：公司生意 5 項、股價 3 項，一項 1 分。7 分買、4 分以下賣，2011 到 2026 年回測每年平均賺 14.5%，全部持有是 7.0%；但最大跌幅仍有 30%，也有輸給全部持有的年份。<br>
+      <b>7 分以上搭配產業</b>：順風和普通沒有明顯差別，逆風比較差，所以名單包含順風和普通，避開逆風。<br>
       <b>近半年</b>＝近 120 個交易日，除權息不算下跌。法人＝外資＋投信。資料來自證交所、櫃買中心、公開資訊觀測站和 FinMind，收盤後自動更新。</div></details>`;
 const pickChip = z => `<div class="pkc" data-dec="${esc(z.q[0])}"><b>${esc(z.q[0])} ${esc(z.q[1])}</b><div class="sub">${hsTag(z.q[0])} ${esc(z.x.t)}</div></div>`;
 async function windView(){
@@ -2238,20 +2240,20 @@ async function windView(){
   if (!box.isConnected) return;
   const D = WDD && WDD.j;
   if (!D){ box.innerHTML = '<div class="card"><div class="empty">產業資料讀不到，請稍後按 ↻ 重試</div></div>'; return; }
-  const my = myStocks(), by = w => D.th.filter(x => x.w === w), T = by('tail'), H = by('head'), N = by('side'), P = wdPicks(T);
+  const my = myStocks(), by = w => D.th.filter(x => x.w === w), T = by('tail'), H = by('head'), N = by('side'), P = wdPicks(wdOk(D));
   const has = L => L.map(x => [x.t, x.m.filter(q => my[q[0]])]).filter(a => a[1].length), inHead = has(H), inTail = has(T);
   const names = L => L.map(([t, a]) => `${esc(t)}（${a.map(q => cn(q[0], q[1])).join('、')}）`).join('、');
   const title = T.length ? `現在順風的產業有 ${T.length} 個` : '現在沒有順風的產業';
   const sub = `${esc(mdS(D.d))} 收盤・${D.of} 個產業裡，${D.env}% 近半年是漲的`;
-  const tip = T.length ? '找新股票先看順風產業，避開逆風產業。這只是縮小範圍，不是買進訊號。' : '沒有產業同時「夠強、自己在漲、法人沒有一直賣」。現在不用急著找新股票。';
-  const pickNone = !HSD ? '分數讀不到，請稍後按 ↻ 重試' : T.length ? '順風產業裡目前沒有 7 分以上的股票' : '沒有順風產業，先不挑股票';
+  const tip = T.length ? '找新股票先看順風產業，避開逆風產業。這只是縮小範圍，不是買進訊號。' : '沒有產業同時「夠強、自己在漲、法人沒有一直賣」。要找新股票就看普通產業，避開逆風。';
+  const pickNone = !HSD ? '分數讀不到，請稍後按 ↻ 重試' : '順風和普通產業裡，目前沒有 7 分以上的股票'; const pickMore = n => P.length > n ? `<div class="sub" style="margin-top:8px">還有 ${P.length - n} 檔在「今天決定」。</div>` : '';
   const find = t => D.th.find(x => x.t === t);
   if (WIDE()){
     const F = SUB.wdf || 'all', filt = {all: D.th, tail: T, head: H, side: N, mine: D.th.filter(x => x.m.some(q => my[q[0]]))};
     const ord = {tail: 0, side: 1, head: 2}, mx = Math.max(...D.th.map(x => Math.abs(x.ab)), 1), n = D.th.length;
     box.innerHTML = `<div class="wxt"><div class="card"><div class="mid">${title}</div><div class="sub">${sub}</div>
           <div class="wxs">${[['tail', T], ['side', N], ['head', H]].filter(a => a[1].length).map(([k, L]) => `<div class="${k}" style="flex:${L.length / n}"><b>${L.length}</b>${WD_N[k][0]}</div>`).join('')}</div><div class="sub">${tip}</div></div>
-        <div class="card"><h3>先研究這幾檔 <span class="sub" style="font-weight:400">順風產業裡各挑分數最高的</span></h3>${P.length ? `<div class="pks2">${P.slice(0, 8).map(pickChip).join('')}</div>` : `<div class="empty">${pickNone}</div>`}</div>
+        <div class="card"><h3>先研究這幾檔 <span class="sub" style="font-weight:400">順風、普通產業各挑分數最高的</span></h3>${P.length ? `${evCmb('ok')}<div class="pks2">${P.slice(0, 8).map(pickChip).join('')}</div>${pickMore(8)}` : `<div class="empty">${pickNone}</div>`}</div>
         <div class="card"><h3>你的股票在哪裡</h3>${inTail.length || inHead.length ? `${inHead.length ? `<div class="wdm">逆風：${names(inHead)}</div>` : ''}${inTail.length ? `<div class="wdm r">順風：${names(inTail)}</div>` : ''}` : `<div class="sub">${paired() ? '你的持股和自選都不在順風或逆風產業裡。' : '配對這台電腦後，這裡會列出你的持股和自選在哪些產業。'}</div>${paired() ? '' : '<button class="btn sm g" id="wxp" style="margin-top:8px">去配對</button>'}`}</div></div>
       <div class="wxm"><div class="card wxl"><div class="tabsm" id="wxf">${[['all', '全部'], ['tail', '順風'], ['side', '普通'], ['head', '逆風'], ['mine', '有我的股票']].map(([k, t]) => `<button data-f="${k}" class="${F === k ? 'on' : ''}">${t} ${filt[k].length}</button>`).join('')}</div>
         <div class="wxc"><table class="wt2" id="wxi"><thead><tr><th>產業</th><th class="ct">風向</th><th class="bar2">近半年</th><th>法人 20 日</th></tr></thead><tbody>${filt[F].slice().sort((a, b) => ord[a.w] - ord[b.w] || (a.no || 999) - (b.no || 999)).map(x => `<tr data-t="${esc(x.t)}"><td><b>${esc(x.t)}</b>${x.m.some(q => my[q[0]]) ? ' <span class="tag w">有你的</span>' : ''}${wdNew(x)}</td><td class="ct"><span class="pill ${WD_N[x.w][1]}">${WD_N[x.w][0]}</span></td>
@@ -2267,7 +2269,7 @@ async function windView(){
   }
   const grp = (k, t, L, note, open) => `<details class="card wg" data-g="${k}"${open ? ' open' : ''}><summary><h3>${t} <span class="sub" style="font-weight:400">${L.length} 個</span></h3></summary>${note}${L.map(x => wdRow(x, my)).join('') || '<div class="empty">目前沒有</div>'}</details>`;
   box.innerHTML = `<div class="card"><div class="mid">${title}</div><div class="sub" style="margin-top:4px">${sub}</div><div class="verdict">${tip}</div></div>
-    ${T.length ? `<div class="card"><h3>先研究這幾檔</h3>${P.length ? `<div class="pks2">${P.slice(0, 6).map(pickChip).join('')}</div><div class="sub" style="margin-top:8px">每個順風產業挑分數最高的一檔，避免全押同一個產業。</div>` : `<div class="sub">${pickNone}</div>`}</div>` : ''}
+    <div class="card"><h3>先研究這幾檔</h3>${P.length ? `${evCmb('ok')}<div class="pks2">${P.slice(0, 6).map(pickChip).join('')}</div>${pickMore(6)}<div class="sub" style="margin-top:8px">順風、普通產業各挑分數最高的一檔，避免全押同一個產業。</div>` : `<div class="sub">${pickNone}</div>`}</div>
     ${T.length ? grp('tail', '🔴 順風', T, evWind('tail'), true) : ''}
     ${grp('head', '🟢 逆風（先避開）', H, evWind('head') + (inHead.length ? `<div class="wdm">你的股票在這裡：${names(inHead)}</div>` : ''), !T.length || inHead.length > 0)}
     ${grp('side', '⚪ 普通', N, evWind('side'), false)}${wdHow}`;
@@ -2317,12 +2319,14 @@ async function vPick(){
 
 // ====================== v42 決定頁：結論＋3 個理由（公式沿用 8 分體檢和產業風向，不另外發明）======================
 // 回測數字。sc：169 檔沒參與挑規則的股票，2011–2026 每月底一次，看 3 個月後；wind：48 個產業，2013–2026 每 20 個交易日一次，看之後 20 天贏不贏平均；
+// cmb：體檢 7 分以上搭配產業風向，48 個產業 405 檔，2014–2026 每月底一次，看 60 個交易日後（含息），只用公開資料重建；
 // px：體檢的「股價 3 項」，414 檔，2011–2026 每月底一次，看 3 個月後（含息）；st、pe：漲勢中的產業，2012–2026 每月底一次，看之後 60 天贏不贏同產業平均
 const WR = {
   sc: {w: [44, 45, 44, 47, 47, 48, 49, 51, 47], av: [0.8, 0.8, 0.9, 2.7, 2.7, 4.7, 3.5, 5.3, 4.8], n: [2309, 3160, 3834, 3869, 3579, 2979, 2247, 1446, 575]},
   grp: {out: [46, 16751, 1.7], hold: [48, 5226, 4.2], buy: [50, 2021, 5.2], all: [47, 23998, 2.5]},
   wind: {tail: [50, 1686, '14 年裡有 11 年贏平均'], side: [46, 2016, '跟平均差不多'], head: [41, 3960, '14 年裡每一年都輸平均'], all: 45},
   px: {w: [54, 53, 55, 57], av: [4.4, 4.7, 6.3, 8.7], n: [14473, 8005, 12100, 12561], all: [55, 6.0]},
+  cmb: {ok: [55, 3559, 10.4], tail: [54, 2220, 11.4], side: [57, 1339, 8.9], head: [53, 1583, 7.2], all: [53, 42398, 5.6]},
   st: {first: [46, 6647], none: [44, 727], all: 44}, pe: [45, 6578], up: [46, 2765]
 };
 // w 勝率、all 全部股票的勝率、av [平均漲跌, 全部平均]；說明點開才看
@@ -2332,45 +2336,47 @@ const evt = (w, n, t, kw) => `<span class="evt${t ? ' ' + t : ''}">${w == null ?
 const evScore = n => evd(WR.sc.w[n], WR.sc.n[n], `過去體檢同樣 ${n} 分的股票，3 個月後有漲的比例，和平均漲跌。${n <= HS_SELL ? `換成 7 分以上的，平均是 +${WR.grp.buy[2]}%。` : n >= HS_BUY ? '漲的機率沒有比較高，贏在漲的時候漲比較多，所以要分散。' : ''}`, WR.grp.all[0], [WR.sc.av[n], WR.grp.all[2]]);
 const evGrp = (k, t) => evd(WR.grp[k][0], WR.grp[k][1], `過去${t}，3 個月後有漲的比例，和平均漲跌。`, WR.grp.all[0], [WR.grp[k][2], WR.grp.all[2]]);
 const evWind = w => evd(WR.wind[w][0], WR.wind[w][1], `過去${WD_N[w][0]}的產業，1 個月後贏過全部產業平均的比例；${WR.wind[w][2]}。這不是會漲的機率。`, WR.wind.all, null, '', '贏過平均');
+const CMB_N = {ok: '順風或普通', tail: '順風', side: '普通', head: '逆風'};
+const evCmb = w => evd(WR.cmb[w][0], WR.cmb[w][1], `過去 7 分以上、產業${CMB_N[w]}的股票，3 個月後有漲的比例，和平均漲跌（含股息）。名單是用現在的公司回頭挑的，平均漲幅偏樂觀，看跟「全部」的差距就好。`, WR.cmb.all[0], [WR.cmb[w][2], WR.cmb.all[2]]);
 const evPx = b => evd(WR.px.w[b], WR.px.n[b], `過去股價 3 項過了 ${b} 項的股票，3 個月後有漲的比例，和平均漲跌（含股息）。跟體檢分數用的股票不同，所以「全部」的數字不一樣。`, WR.px.all[0], [WR.px.av[b], WR.px.all[1]]);
 const okStk = c => /^[1-9]\d{3}$/.test(c);
 const priceOf = c => { const x = wdOf(c), q = x && x.m.find(a => a[0] === c), r = RKP && RKP[c], o = hsOf(c); return q ? [q[2], q[3]] : r ? r : o ? [o.p, null] : [null, null]; };
 let RKP = null;   // 代號 → [收盤, 今日%]
 async function loadNames(){ if (RKP) return; try { const R = await gh('rank.json', 1800000), i = k => R.cols.indexOf(k), m = {}; R.rows.forEach(a => { const c = String(a[i('code')]); if (a[i('name')]) rankNames.set(c, a[i('name')]); m[c] = [a[i('close')], a[i('chgPct')]]; }); RKP = m; } catch(e){} }
-// 一檔股票的結論。k：buy 可以買／out 淘汰／hold 先不動；分類完全照 hsVer()
+// 一檔股票的結論。k：buy 可以買／out 淘汰／hold 先不動；分類完全照 hsVer()（v45：7 分以上但逆風＝先不動）
 function decide(c){
   const held = myStocks()[c] === 'h', o = hsOf(c), x = wdOf(c), n = o ? o.s : null, v = hsVer(c, held)[0], cnt = (a, b) => o ? o.parts.slice(a, b).split('1').length - 1 : 0, A = cnt(0, 5), B = cnt(5, 8), hasPx = !!(o && o.ma != null && o.hi);
   const V = {'符合買進條件': ['buy', '可以買', 'up', '先看「買多少、停損設哪」，不要一次押一檔。'], '符合賣出條件': ['out', '該賣', 'down', '符合賣出條件，不要再加碼。'], '先移開': ['out', '淘汰', 'down', '不要買；在清單裡就先移開，等變好再看。'],
-    '續抱': ['hold', '續抱', 'flat', '不用動作，月底再檢查一次。'], '繼續觀察': ['hold', '先不動', 'flat', `不用動作。還差 ${7 - n} 分才到買進標準。`]}[v] || ['hold', '先不動', 'flat', '資料不全，不判斷。不要因為看不到壞消息就買。'];
-  const R = [];
+    '續抱': ['hold', '續抱', 'flat', '不用動作，月底再檢查一次。'], '繼續觀察': ['hold', '先不動', 'flat', `不用動作。還差 ${7 - n} 分才到買進標準。`], '合格，但產業逆風': ['hold', '先不動', 'flat', '體檢合格，但產業逆風，先不要買。等產業轉普通或順風再看。']}[v] || ['hold', '先不動', 'flat', '資料不全，不判斷。不要因為看不到壞消息就買。'];
+  const R = [], cb = !held && n >= HS_BUY;   // 可以考慮買的，產業那條改附「7 分以上搭配產業」的回測
   if (n != null) R.push({ok: held ? n > HS_SELL : n >= HS_BUY ? true : n <= HS_SELL ? false : null, t: `體檢 ${n} 分，滿分 8 分`, s: `公司生意 ${A}/5，股價 ${B}/3。${n <= HS_SELL ? `過去同分的平均漲 ${WR.sc.av[n]}%，7 分以上是 ${WR.grp.buy[2]}%。` : n >= HS_BUY ? '贏在漲的時候漲比較多；約一半會跌，要分散。' : held ? '掉到 4 分以下才賣。' : '7 分以上才買，4 分以下淘汰。'}`, e: evScore(n)});
   else { const miss = !o ? [] : [[o.y3 == null || o.y12 == null, '月營收'], [o.gm == null || o.gmY == null, '毛利率'], [o.om == null || o.omY == null, '營益率'], [o.iv == null || o.ivY == null, '存貨'], [!hasPx, '一年股價']].filter(a => a[0]).map(a => a[1]);
     R.push({ok: null, t: '算不出體檢分數', s: o ? `缺少${miss.join('、') || '部分財報'}。${x && x.t === '金融' ? '金融股本來就沒有毛利和存貨，這套規則不適用。' : ''}` : !HSD ? '分數暫時讀不到，按 ↻ 再試。' : '可能是 ETF、成交太少，或代號打錯。', e: evn('缺資料的股票沒有回測過，所以不給結論')}); }
-  if (x) R.push({ok: x.w === 'tail' ? true : x.w === 'head' ? false : null, t: `${esc(x.t)}是${WD_N[x.w][0]}產業`, s: `${x.no ? `近半年強弱第 ${x.no} 名（共 ${WDD.j.of} 個）` : '成交太少，不排名'}，${WD_S[x.s] || ''}。`, e: evWind(x.w)});
+  if (x) R.push({ok: x.w === 'tail' ? true : x.w === 'head' ? false : null, t: `${esc(x.t)}是${WD_N[x.w][0]}產業`, s: `${x.no ? `近半年強弱第 ${x.no} 名（共 ${WDD.j.of} 個）` : '成交太少，不排名'}，${WD_S[x.s] || ''}。${cb ? {tail: '7 分以上又順風，過去比平均好。', side: '7 分以上的股票，普通產業跟順風沒有明顯差別。', head: `7 分以上但逆風的，平均漲 ${WR.cmb.head[2]}%；不逆風的是 ${WR.cmb.ok[2]}%。`}[x.w] : ''}`, e: cb ? evCmb(x.w) : evWind(x.w)});
   else R.push({ok: null, t: '不在 48 個產業名單裡', s: '看不出產業順不順，只能看體檢分數。', e: evn('沒有歸類的股票沒有產業回測')});
   if (hasPx){ const low = Math.round((1 - o.p / o.hi) * 100); R.push({ok: B === 3 ? true : B === 0 ? false : null, t: B === 3 ? '股價強：就在一年高點附近' : B === 0 ? '股價弱：離高點遠，也在長期均線下' : B === 2 ? '股價偏強' : '股價偏弱', s: `收盤 ${fp(o.p)}，${low <= 0 ? '就是一年最高' : `比一年高點低 ${low}%`}；10 個月均價 ${fp(o.ma)}。`, e: evPx(B)}); }
   else R.push({ok: null, t: '股價資料不足', s: '上市不到一年，或沒有月底收盤價。', e: evn('')});
-  const want = V[0] === 'buy' ? true : V[0] === 'out' ? false : null; if (want != null) R.sort((a, b) => (b.ok === want) - (a.ok === want));
+  const want = V[0] === 'buy' ? true : V[0] === 'out' || (cb && x && x.w === 'head') ? false : null; if (want != null) R.sort((a, b) => (b.ok === want) - (a.ok === want));
   return {c, k: V[0], t: V[1], cl: V[2], act: V[3], R, n, held, x, o, na: n == null};
 }
 const nextChk = () => { const n = new Date(); let d = new Date(n.getFullYear(), n.getMonth() + 1, 0); while (d.getDay() % 6 === 0) d.setDate(d.getDate() - 1); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const mark = ok => `<i class="${ok === true ? 'y' : ok === false ? 'n' : ''}">${ok === true ? '✓' : ok === false ? '✕' : '–'}</i>`;
 const decChip = (d, sub, x) => { const n = d.n == null ? '資料不全' : d.n + ' 分', s = sub || [n, n]; return `<button class="dch${x || ''}" data-dec="${esc(d.c)}"><b>${cn(d.c)}</b><span class="s1">${s[0]}</span><span class="s2">${s[1]}</span></button>`; };
-const decChips = (L, sub) => { const n = L.length; return `<div class="dcs hm">${L.map((d, i) => decChip(d, sub && sub(d), (i >= 3 && n > 4 ? ' xm' : '') + (i >= 8 && n > 9 ? ' xd' : ''))).join('')}${n > 4 ? `<button class="dch mo mp">＋${n - 3} 檔</button>` : ''}${n > 9 ? `<button class="dch mo md">＋${n - 8} 檔</button>` : ''}</div>`; };
+const decChips = (L, sub) => { const n = L.length; return `<div class="dcs hm">${L.map((d, i) => decChip(d, sub && sub(d), (i >= 3 && n > 4 ? ' xm' : '') + (i >= 5 && n > 6 ? ' xd' : ''))).join('')}${n > 4 ? `<button class="dch mo mp">＋${n - 3} 檔</button>` : ''}${n > 6 ? `<button class="dch mo md">＋${n - 5} 檔</button>` : ''}</div>`; };
 // 首頁：一句結論＋3 個理由（先處理爛的，再看能買的，最後是不用動的）
 function decHome(){
   const D = WDD && WDD.j, my = Object.keys(myStocks()).filter(okStk).map(decide), out = my.filter(d => d.k === 'out').sort((a, b) => b.held - a.held || (a.n == null ? 9 : a.n) - (b.n == null ? 9 : b.n)), hold = my.filter(d => d.k === 'hold').sort((a, b) => b.held - a.held || (b.n || 0) - (a.n || 0));
-  const T = D ? D.th.filter(x => x.w === 'tail') : [], mb = my.filter(d => d.k === 'buy'), pk = wdPicks(T).map(z => decide(z.q[0])).filter(d => d.k === 'buy' && !mb.some(m => m.c === d.c)), buy = mb.concat(pk).sort((a, b) => b.n - a.n), sell = out.filter(d => d.held).length;
+  const T = D ? D.th.filter(x => x.w === 'tail') : [], mb = my.filter(d => d.k === 'buy'), pk = wdPicks(D ? wdOk(D) : []).map(z => decide(z.q[0])).filter(d => d.k === 'buy' && !mb.some(m => m.c === d.c)), buy = mb.concat(pk).sort((a, b) => b.n - a.n), sell = out.filter(d => d.held).length;
   const say = [sell ? `該賣 ${sell} 檔` : '', out.length - sell ? `淘汰 ${out.length - sell} 檔` : '', buy.length ? `先研究 ${buy.length} 檔` : ''].filter(Boolean).join('，') || (my.length ? '今天都不用動' : '現在沒有可以買的');
   const byWind = out.filter(d => d.x && d.x.w === 'head').length >= out.length / 2;
   const grp = (k, no, t, why, e, L, sub) => `<section class="dg ${k}"><div class="dgn">${no}</div><div class="dgb"><h3>${t}</h3><p>${why}</p>${e}${L.length ? decChips(L, sub) : ''}</div></section>`;
-  const noList = !my.length;
+  const noList = !my.length, wt = d => !d.held && d.n >= HS_BUY && d.k === 'hold';
   return {first: (out[0] || buy[0] || hold[0] || {}).c, all: [...out, ...buy, ...hold].map(d => d.c), html: `<div class="card dhero"><div class="sub">今天的結論・${HSD ? esc(mdS(HSD.d)) + ' 收盤' : '分數讀不到'}・每月底檢查一次就好，下次 ${nextChk()}</div><h2>${say}</h2>
     ${noList ? `<section class="dg"><div class="dgn">1</div><div class="dgb"><h3>${paired() ? '你的自選和庫存還沒有股票' : '還不知道你有哪些股票'}</h3><p>${paired() ? '加到自選後，這裡會告訴你哪檔該淘汰。' : '配對這台裝置後，這裡會告訴你哪檔該淘汰。不配對也可以直接查一檔。'}</p>${paired() ? '' : '<button class="btn sm g" id="dcp">去配對</button>'}</div></section>`
       : out.length ? grp('out', 1, `${sell ? '賣掉或淘汰' : '淘汰'}這 ${out.length} 檔`, byWind ? '多數在逆風產業，或體檢 4 分以下。' : '多數體檢在 4 分以下。', byWind ? evWind('head') : evGrp('out', '4 分以下的股票'), out, d => { const w = d.x && d.x.w === 'head', n = d.n + ' 分'; return [(d.held ? '持有 ' : '') + (d.n <= HS_SELL ? n : '逆風'), `${d.held ? '持有・' : ''}${n}${w ? '・逆風' : ''}`]; })
       : grp('out', 1, '沒有要淘汰的', '你的股票都沒有掉到 4 分以下，也不在逆風產業。', evGrp('out', '4 分以下的股票'), [])}
-    ${buy.length ? grp('buy', 2, `先研究這 ${buy.length} 檔`, '體檢 7 分以上，每個順風產業只挑一檔。', evGrp('buy', '7 分以上的股票'), buy, d => [d.n + ' 分', `${d.n} 分${d.x ? '・' + esc(d.x.t) : ''}`]) : grp('buy', 2, '沒有可以買的', T.length ? '順風產業裡沒有 7 分以上的股票，先不要買新的。' : '現在沒有順風產業，不用急著找新股票。', evGrp('buy', '7 分以上的股票'), [])}
-    ${noList ? `<section class="dg hold"><div class="dgn">3</div><div class="dgb"><h3>其他先不動</h3><p>${T.length} 個產業順風，${D ? D.th.filter(x => x.w === 'head').length : '—'} 個逆風。逆風的先避開。</p>${evWind('head')}</div></section>` : hold.length ? grp('hold', 3, `這 ${hold.length} 檔先不動`, '還沒到買的標準，也沒壞到要淘汰。', evGrp('hold', '5～6 分的股票'), hold, d => { const n = d.n == null ? '資料不全' : d.n + ' 分'; return [d.held ? '持有' : n, (d.held ? '持有・' : '') + n]; }) : grp('hold', 3, '沒有要觀望的', '你的股票不是該淘汰，就是可以買。', evGrp('hold', '5～6 分的股票'), [])}</div>`};
+    ${buy.length ? grp('buy', 2, `先研究這 ${buy.length} 檔`, '體檢 7 分以上，避開逆風，每個產業只挑一檔。', evCmb('ok'), buy, d => [d.n + ' 分', `${d.n} 分${d.x ? '・' + esc(d.x.t) : ''}`]) : grp('buy', 2, '沒有可以買的', '順風和普通產業裡，沒有 7 分以上的股票，先不要買新的。', evCmb('ok'), [])}
+    ${noList ? `<section class="dg hold"><div class="dgn">3</div><div class="dgb"><h3>其他先不動</h3><p>${T.length} 個產業順風，${D ? D.th.filter(x => x.w === 'head').length : '—'} 個逆風。逆風的先避開。</p>${evWind('head')}</div></section>` : hold.length ? grp('hold', 3, `這 ${hold.length} 檔先不動`, hold.some(wt) ? '還沒到買的標準，或合格但產業逆風，先等等。' : '還沒到買的標準，也沒壞到要淘汰。', evGrp('hold', '5～6 分的股票'), hold, d => { const n = d.n == null ? '資料不全' : d.n + ' 分'; return [d.held ? '持有' : wt(d) ? '逆風' : n, (d.held ? '持有・' : '') + n + (wt(d) ? '・逆風' : '')]; }) : grp('hold', 3, '沒有要觀望的', '你的股票不是該淘汰，就是可以買。', evGrp('hold', '5～6 分的股票'), [])}</div>`};
 }
 // 一檔股票：結論＋3 個理由；其他點開才算
 function decCard(c){
@@ -2426,7 +2432,7 @@ const DREF = () => { const n = HSD ? Object.keys(HSD.m).filter(c => HSD.m[c].s >
     <details class="df" id="dall"><summary><span><b>7 分以上的 ${n} 檔</b><small>全市場，不管產業順不順</small></span>${evt(WR.grp.buy[0], WR.grp.buy[1])}</summary><div class="dfb"></div></details>
     <button class="dfl" data-go="chip"><span><b>籌碼排行</b><small>外資、投信買賣超</small></span>${evt(null)}</button>
     <details class="df" id="dhow"><summary><span><b>這些勝率怎麼來的？準嗎？</b><small>先看這裡再相信數字</small></span></summary><div class="dfb sub"><p><b>三種說法不一樣：</b>「勝率」是 3 個月後有漲；「贏過平均」是產業 1 個月後贏過全部產業的平均，「贏過同業」是 60 天後贏過同產業其他檔，後兩種都不是會漲的機率。</p><p><b>數字都在五成上下。</b>這套規則不是每檔都會漲，是「漲的時候漲比較多」，所以一定要分散到 10 檔左右。照規則每月底檢查，2011 到 2026 年平均每年賺 14.5%，全部持有是 7.0%；16 年有 4 年虧錢，最大跌幅 30%。</p>
-      <p><b>體檢分數</b>：169 檔沒參與挑規則的股票，每月底算一次，看 3 個月後有沒有漲。<br><b>順風、逆風</b>：48 個產業，2013 到 2026 年，每 20 個交易日看一次，之後有沒有贏過平均。<br><b>股價 3 項</b>：414 檔，2011 到 2026 年，每月底看一次，看 3 個月後（含股息）。<br><b>起漲先後、本益比</b>：漲勢中的產業，2012 到 2026 年，每月底看一次，看 60 天後有沒有贏過同業。</p>
+      <p><b>體檢分數</b>：169 檔沒參與挑規則的股票，每月底算一次，看 3 個月後有沒有漲。<br><b>順風、逆風</b>：48 個產業，2013 到 2026 年，每 20 個交易日看一次，之後有沒有贏過平均。<br><b>7 分以上搭配產業</b>：48 個產業 405 檔，2014 到 2026 年，每月底看一次，看 3 個月後（含股息）。名單是用現在的公司回頭挑的，最偏樂觀。<br><b>股價 3 項</b>：414 檔，2011 到 2026 年，每月底看一次，看 3 個月後（含股息）。<br><b>起漲先後、本益比</b>：漲勢中的產業，2012 到 2026 年，每月底看一次，看 60 天後有沒有贏過同業。</p>
       <p><b>要打折看</b>：產業名單是用現在的公司回頭挑的，倒閉和下市的沒算到，數字會偏樂觀；也沒扣交易成本。標「未驗證」的，就是還沒有回測過，不要拿來當買賣理由。</p></div></details></div>`; };
 async function decView(){
   const M = $('#main'), q = SEQ, W = WIDE(), sr = '<div class="search dsr"><input id="dq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="🔍 查一檔：輸入代號或名稱" aria-label="查一檔股票"><div class="sugg" id="dsg" hidden></div></div>';
