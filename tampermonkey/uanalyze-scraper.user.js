@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         優分析小助理抓取器（股票檔案小幫手）
 // @namespace    stock-file-helper
-// @version      1.9.3
-// @description  ① LINE 傳「報告 3167」時抓小助理 20 個分類（v1.9 配合優分析改版：POST＋lab/affiliated/single）② 每 10 分鐘收集「小助理更新重點」交給 Apps Script（追蹤推播、雷達、歷史紀錄）
+// @version      1.10.0
+// @description  新裝的電腦預設「只抓報告」：LINE 傳「報告 3167」才抓那一檔，其他時間不讀優分析；原本就裝好的電腦維持完整功能。① LINE 傳「報告 3167」時抓小助理 20 個分類（v1.9 配合優分析改版：POST＋lab/affiliated/single）② 每 10 分鐘收集「小助理更新重點」交給 Apps Script（追蹤推播、雷達、歷史紀錄）
 // @match        https://pro.uanalyze.com.tw/*
 // @match        https://*.uanalyze.com.tw/*
 // @match        https://store.uanalyze.com.tw/*
@@ -23,6 +23,22 @@
 (function () {
   'use strict';
 
+  // ================= v1.10 兩種用法 =================
+  // report（只抓報告）：LINE 有「報告」工作才抓那一檔。不收集小助理更新、不往回翻、不自動登入，每天有檔數上限。新安裝的電腦預設用這個。
+  // full（完整）：原本的全部功能。已經設定過小幫手網址的電腦自動沿用，行為不變。
+  // 兩種用法都一樣：優分析拒絕（403／429）或連續沒有回應，就整個停 1 小時，不重試。
+  const MODE = (() => {
+    let m = GM_getValue('uaMode', '');
+    if (m !== 'report' && m !== 'full') { m = GM_getValue('cfgUrl', '') ? 'full' : 'report'; GM_setValue('uaMode', m); }
+    return m;
+  })();
+  const REPORT_ONLY = MODE === 'report';
+  const REST_MS = 60 * 60 * 1000;
+  const restLeft = () => Math.max(0, (+GM_getValue('uaRestAt', 0) || 0) + REST_MS - Date.now());
+  const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const dayCap = () => Math.max(1, +GM_getValue('uaDayCap', 5) || 5);
+  const usedToday = () => { try { const u = JSON.parse(GM_getValue('uaUse', '{}')); return u.d === dayKey() ? u.n : 0; } catch (e) { return 0; } };
+
   // ================= v1.4 自動重新登入 =================
   // 規則：① 半夜 00:30～07:30 被登出 → 自動登入（補收前一天的更新）
   //       ② 白天有「報告」工作在等 → 先 LINE 通知，3 分鐘後登入（你其他裝置會被登出）
@@ -30,7 +46,7 @@
   // 帳號密碼：Edge 右上角竄改猴圖示 → 這個腳本底下「設定優分析自動登入」，只存在這台電腦的竄改猴裡。
   const AL_KEY = 'uaAutoLoginAt', RET_KEY = 'uaReturnUrl';
   const alRecent = () => Date.now() - (+GM_getValue(AL_KEY, 0)) < 5 * 60 * 1000;
-  GM_registerMenuCommand('設定優分析自動登入', () => {
+  if (!REPORT_ONLY) GM_registerMenuCommand('設定優分析自動登入', () => {
     const mode = prompt('登入方式：輸入 1＝帳號密碼、2＝Google 登入、3＝LINE 登入、0＝不要自動登入', GM_getValue('uaLoginMode', '1'));
     if (mode === null) return;
     GM_setValue('uaLoginMode', mode.trim());
@@ -43,7 +59,7 @@
     }
     alert('已儲存。被登出時會照規則自動登入。');
   });
-  GM_registerMenuCommand('立刻測試自動登入', () => { GM_setValue(AL_KEY, Date.now()); GM_setValue(RET_KEY, location.href); location.reload(); });
+  if (!REPORT_ONLY) GM_registerMenuCommand('立刻測試自動登入', () => { GM_setValue(AL_KEY, Date.now()); GM_setValue(RET_KEY, location.href); location.reload(); });
 
   const textOf = e => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim();
   const clickable = () => [...document.querySelectorAll('button, a, [role=button], input[type=submit], input[type=button], div, span')].filter(e => e.offsetParent !== null);
@@ -110,6 +126,7 @@
       onload: r => { try { res(JSON.parse(r.responseText)); } catch (e) { res({}); } }, onerror: () => res({}), ontimeout: () => res({}) }));
     async function storeTick() {
       const mode = GM_getValue('uaLoginMode', '1');
+      if (REPORT_ONLY) return;                                         // v1.10 只抓報告：不自動登入，免得把手機踢掉
       if (!url || mode === '0' || !GM_getValue('uaLoginPw', '') && mode === '1') return;
       const tries = JSON.parse(GM_getValue('uaLoginTries2', '[]')).filter(t => Date.now() - t < 3600 * 1000);
       if (tries.length >= 3) return;                                   // 1 小時內最多試 3 次
@@ -148,20 +165,41 @@
   if (!/貼上/.test(DEF_KEY) && !GM_getValue('cfgKey')) GM_setValue('cfgKey', DEF_KEY);
   const WEBAPP_URL = GM_getValue('cfgUrl', DEF_URL);
   const KEY = GM_getValue('cfgKey', DEF_KEY);
+  // 從 LINE「連結 Atlas」回的那一串取出網址和 KEY；不是那種格式就回 null
+  function parseBotLink(t) {
+    const g = k => { const m = new RegExp('[#&?]' + k + '=([^&\\s]+)').exec(String(t || '')); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } };
+    const u = g('bot'), k = g('bk');
+    return /^https:\/\/script\.google\.com\/.+\/exec$/.test(u) && k ? { u, k } : null;
+  }
   GM_registerMenuCommand('設定 Apps Script 網址與 KEY', () => {
-    const u = prompt('Apps Script 網頁應用程式網址（結尾 /exec）', GM_getValue('cfgUrl', ''));
+    const u = prompt('貼上 LINE「連結 Atlas」回的那一整串（或 Apps Script 網頁應用程式網址，結尾 /exec）', GM_getValue('cfgUrl', ''));
     if (u === null) return;
+    const link = parseBotLink(u);
+    if (link) {
+      GM_setValue('cfgUrl', link.u); GM_setValue('cfgKey', link.k);
+      alert('已連到 LINE 小幫手，按確定後生效。'); location.reload(); return;
+    }
     const k = prompt('KEY', GM_getValue('cfgKey', ''));
     if (k === null) return;
     GM_setValue('cfgUrl', u.trim()); GM_setValue('cfgKey', k.trim());
     alert('已儲存，重新整理頁面後生效。'); location.reload();
   });
+  if (REPORT_ONLY) GM_registerMenuCommand('每天最多抓幾檔（現在 ' + dayCap() + ' 檔）', () => {
+    const n = prompt('每天最多抓幾檔報告？一檔會讀優分析 20 次。', String(dayCap()));
+    if (n === null) return;
+    if (!(+n >= 1)) { alert('請輸入 1 以上的數字。'); return; }
+    GM_setValue('uaDayCap', Math.floor(+n)); location.reload();
+  });
+  GM_registerMenuCommand('切換用法（現在：' + (REPORT_ONLY ? '只抓報告' : '完整') + '）', () => {
+    if (!confirm(REPORT_ONLY ? '改成「完整」？會每 10 分鐘收集小助理更新，第一次還會往回翻約一個月，讀取量大很多。' : '改成「只抓報告」？會停止收集小助理更新，也不再自動登入。')) return;
+    GM_setValue('uaMode', REPORT_ONLY ? 'full' : 'report'); location.reload();
+  });
   // ==========================
 
   const POLL_MS = 20 * 1000;          // 每 20 秒問一次有沒有新工作
-  const RELOAD_MS = 30 * 60 * 1000;   // 閒置時每 30 分鐘重新整理，保持登入
+  const RELOAD_MS = 30 * 60 * 1000;   // 閒置時每 30 分鐘重新整理，保持登入（只抓報告時不重新整理，免得打斷你看盤）
   const PROMPT_TIMEOUT_MS = 90 * 1000;
-  const GAP_MS = 1200;                // 每個分類之間停一下，不要打太快
+  const GAP_MS = REPORT_ONLY ? 3000 : 1200;   // 每個分類之間停一下，減少優分析的負擔
   const API = 'https://data.uanalyze.com.tw/completions';
   // v1.9 優分析 2026-12 改版：completions 改成 POST，並要求 lab、affiliated、single 三個數字參數。
   // 這三個值是從網頁「優分析產業資料庫 > 小助理」(/lab/dashboard/lynch-tengrower/38364) 實際送出的請求抄來的：
@@ -263,17 +301,19 @@
     const sections = [];
     const failed = [];
     const reasons = {};            // v1.9 失敗原因統計：{ 'HTTP 400：…': 20 }
-    let authError = false;
+    let authError = false, refused = '', dead = 0;   // refused：優分析拒絕或沒回應的原因；dead：連續幾類沒回應
 
     for (let i = 0; i < prompts.length; i++) {
       const p = prompts[i];
       status(job.code + ' ' + (i + 1) + '/' + prompts.length + ' ' + p, '#1f6feb');
-      let text = null;
+      let text = null, hadAnswer = false;   // hadAnswer：優分析有正常回應，只是這一類沒資料或參數不對
       for (let attempt = 1; attempt <= 2 && text === null; attempt++) {
         try {
           text = await fetchPrompt(p, job.code, job.productId || '907');
         } catch (e) {
           if (e.message === 'AUTH') { authError = true; break; }
+          if (/^HTTP (403|429)/.test(e.message)) { refused = String(e.message).slice(0, 100); break; }   // v1.10 被拒絕就不再試
+          if (e.message === 'EMPTY' || /^HTTP 4/.test(e.message)) hadAnswer = true;
           if (e.message === 'EMPTY') { reasons['優分析回「尚無資料」'] = (reasons['優分析回「尚無資料」'] || 0) + 1; break; }   // 這一類本來就沒資料，不重試
           if (attempt === 2 || /^HTTP 4/.test(e.message)) {            // 最後一次還失敗才記；4xx 是請求本身有問題，重試也沒用
             const k = e.name === 'AbortError' ? '逾時' : String(e.message).slice(0, 100);
@@ -284,12 +324,18 @@
         }
       }
       if (authError) break;
+      if (text !== null || hadAnswer) dead = 0; else if (!refused && ++dead >= 2) refused = '連續 ' + dead + ' 類沒有回應';
+      if (refused) break;
       if (text === null) failed.push(p.replace('❤️', ''));
       else sections.push('## ' + (i + 1) + '. ' + p.replace('❤️', '') + '\n\n' + convertMarks(text.trim()));
       await sleep(GAP_MS);
     }
 
     if (authError) return { jobId: job.id, error: 'AUTH' };
+    if (refused) {
+      GM_setValue('uaRestAt', Date.now());
+      return { jobId: job.id, error: '優分析拒絕或沒有回應（' + refused + '），抓取器先停 1 小時。這段時間再傳「報告」會改由雲端寫' };
+    }
     if (!sections.length) {
       const why = Object.keys(reasons).sort((a, b) => reasons[b] - reasons[a]).map(k => k + ' ×' + reasons[k]).join('；');
       return { jobId: job.id, error: prompts.length + ' 個分類都沒有抓到內容' + (why ? '（' + why + '）' : '') };
@@ -317,10 +363,11 @@
   // ---------- 主迴圈 ----------
   async function tick() {
     if (busy || feedBusy) return;
-    if (/貼上/.test(WEBAPP_URL) || /貼上/.test(KEY)) { status('還沒填網址和 KEY', '#b62324'); return; }
+    if (/貼上/.test(WEBAPP_URL) || /貼上/.test(KEY)) { status('還沒連到 LINE 小幫手：竄改猴圖示 → 設定 Apps Script 網址與 KEY', '#b62324'); return; }
     if (!amLeader()) { status('待機（另一個優分析分頁負責中，這頁可以關掉）', '#6e7781'); return; }
     if (!cookies().access_token) {
       status('優分析未登入，請重新登入', '#b62324');
+      if (REPORT_ONLY) return;
       try { await maybeAutoLogin(); } catch (e) {}
       // v1.3.1 被登出時通知 LINE（每 6 小時最多一次）
       try {
@@ -329,23 +376,35 @@
       } catch (e) {}
       return;
     }
+    if (restLeft()) { status('優分析剛才沒有回應，休息中，還有 ' + Math.ceil(restLeft() / 60000) + ' 分鐘', '#6e7781'); return; }   // 不領工作 → Apps Script 自動改由雲端寫
     busy = true;
     try {
       // v1.9.3 自我修復：上次因登入過期暫停的報告，重新登入回來後先接著做
       let pend = null;
       try { pend = JSON.parse(GM_getValue('uaPendingJob', 'null')); } catch (e) {}
       if (pend && Date.now() - (pend.at || 0) > 20 * 60 * 1000) { GM_setValue('uaPendingJob', 'null'); pend = null; }   // 超過 20 分鐘就放棄，交給 Apps Script 逾時重派
+      if (REPORT_ONLY && !pend && usedToday() >= dayCap()) { status('今天已抓 ' + usedToday() + ' 檔，到上限了，報告改由雲端寫', '#6e7781'); return; }
       const res = pend ? { ok: true, job: pend.job } : await gas('GET', { action: 'nextJob', key: KEY });
       if (!res.ok) { status('KEY 不對（' + res.error + '）', '#b62324'); return; }
       if (!res.job) {
-        status('待命中 ' + new Date().toLocaleTimeString('zh-TW', { hour12: false }), '#2da44e');
+        status((REPORT_ONLY ? '待命中（只抓報告，今天 ' + usedToday() + '/' + dayCap() + ' 檔）' : '待命中 ') + new Date().toLocaleTimeString('zh-TW', { hour12: false }), '#2da44e');
         // 閒置夠久就在「同一分頁」重新整理保持登入；未登入時不重新整理，避免被導去登入頁多開分頁
-        if (Date.now() - startedAt > RELOAD_MS && cookies().access_token && !feedBusy) location.reload();
+        if (!REPORT_ONLY && Date.now() - startedAt > RELOAD_MS && cookies().access_token && !feedBusy) location.reload();
         return;
       }
+      if (!pend) GM_setValue('uaUse', JSON.stringify({ d: dayKey(), n: usedToday() + 1 }));
       let result = await runJob(res.job);
       if (pend) GM_setValue('uaPendingJob', 'null');
-      if (result.error === 'AUTH') {
+      if (result.error === 'AUTH' && REPORT_ONLY) {
+        // v1.10 只抓報告：先重新整理一次讓網站自己更新登入，回來接著做；還是不行才請使用者登入
+        if (!pend) {
+          GM_setValue('uaPendingJob', JSON.stringify({ job: res.job, at: Date.now() }));
+          status(res.job.code + ' 登入過期，重新整理後繼續…', '#8250df');
+          setTimeout(() => location.reload(), 1500);
+          return;
+        }
+        result = { jobId: res.job.id, error: '優分析登入過期，請在裝抓取器的電腦（Chrome）重新登入優分析' };
+      } else if (result.error === 'AUTH') {
         // v1.9.3：登入過期（token 失效但 cookie 還在）不要直接判失敗 → 先自動重新登入，回來再接著做這份報告
         const mode = GM_getValue('uaLoginMode', '1');
         const canLogin = mode !== '0' && !(mode === '1' && !GM_getValue('uaLoginPw', ''));
@@ -447,7 +506,7 @@
 
   let feedBusy = false;
   async function feedTick(force) {
-    if (feedBusy || busy) return;
+    if (feedBusy || busy || REPORT_ONLY || restLeft()) return;
     if (/貼上/.test(WEBAPP_URL) || !amLeader()) return;
     if (!force && Date.now() - lsGet(LAST_KEY, 0) < FEED_MS) return;
     const box = feedBox();
@@ -508,6 +567,7 @@
   // ---- 自動登入的判斷（在主頁面、而且偵測到未登入時呼叫）----
   function inNight() { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return m >= 30 && m <= 450; }
   async function maybeAutoLogin() {
+    if (REPORT_ONLY) return;
     const mode = GM_getValue('uaLoginMode', '1');
     if (mode === '0' || (mode === '1' && !GM_getValue('uaLoginPw', ''))) return;
     const tries = JSON.parse(localStorage.getItem('uaLoginTries') || '[]').filter(t => Date.now() - t < 6 * 3600 * 1000);
@@ -544,6 +604,8 @@
   status('啟動中…');
   setTimeout(tick, 3000);
   setInterval(tick, POLL_MS);
-  setTimeout(() => feedTick(false), 15000);
-  setInterval(() => feedTick(false), 60 * 1000);
+  if (!REPORT_ONLY) {
+    setTimeout(() => feedTick(false), 15000);
+    setInterval(() => feedTick(false), 60 * 1000);
+  }
 })();
