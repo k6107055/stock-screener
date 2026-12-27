@@ -316,6 +316,12 @@ def feat(px, rv, q, cur):
     if len(a13) >= 12:
         f["hi"] = max(a13)
         near, newhi = p / f["hi"] >= 0.85, p / f["hi"] >= 0.98
+    # Atlas 盤中用即時價算「暫定分數」要的輔助數字，不影響這裡的分數：前 9 個月合計、其中最舊的一個月、前 12 和前 11 個月最高
+    old9 = [px.get(ym(cur - k)) for k in range(1, 10)]
+    if all(old9):
+        f["a9"], f["x9"] = sum(old9), old9[-1]
+    for k, n in (("h12", 13), ("h11", 12)):
+        f[k] = max((v for v in (px.get(ym(cur - i)) for i in range(1, n)) if v), default=None)
     r = lambda k: rv.get(ym(k))  # noqa: E731
     l = cur - 1 if r(cur - 1) is not None else cur - 2  # noqa: E741
     f["m"] = ym(l)
@@ -344,14 +350,15 @@ def feat(px, rv, q, cur):
     return f
 
 
-COLS = ["s", "parts", "p", "ma", "hi", "m", "y3", "y12", "revhi", "q", "gm", "gmY", "om", "omY", "iv", "ivY"]
+COLS = ["s", "parts", "p", "ma", "hi", "m", "y3", "y12", "revhi", "q", "gm", "gmY", "om", "omY", "iv", "ivY", "a9", "x9", "h12", "h11"]
 
 
 def row(f):
     r = lambda v, n=1: None if v is None else round(v, n)  # noqa: E731
     return [f["s"], "".join("1" if x else "0" for x in f["parts"]), f["p"], r(f.get("ma"), 2), f.get("hi"), f["m"],
             r(f["y3"] and f["y3"] * 100), r(f["y12"] and f["y12"] * 100), 1 if f["revhi"] else 0, f.get("q"),
-            r(f["a"][0]), r(f["b"][0]), r(f["a"][1]), r(f["b"][1]), r(f["a"][2], 2), r(f["b"][2], 2)]
+            r(f["a"][0]), r(f["b"][0]), r(f["a"][1]), r(f["b"][1]), r(f["a"][2], 2), r(f["b"][2], 2),
+            r(f.get("a9"), 2), f.get("x9"), f.get("h12"), f.get("h11")]
 
 
 def main():
