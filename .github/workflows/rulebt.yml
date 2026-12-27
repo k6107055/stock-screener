@@ -1,0 +1,39 @@
+name: 一次性研究（整套規則買賣模擬）
+on:
+  push:
+    branches: [rule-bt]
+    paths: ['rulebt/**']
+permissions:
+  contents: write
+jobs:
+  px:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - run: pip install -q requests pandas numpy yfinance
+      - run: python -u rulebt/px.py && bash rulebt/push.sh rule-bt-px
+  rev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - run: pip install -q requests
+      - run: python -u rulebt/fin.py rev && bash rulebt/push.sh rule-bt-rev
+  fin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env: {GH_TOKEN: '${{ github.token }}', FINMIND_TOKEN: '${{ secrets.FINMIND_TOKEN }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.11'}
+      - run: pip install -q requests
+      - run: python -u rulebt/fin.py fin1 && bash rulebt/push.sh rule-bt-fin
+      - run: python -u rulebt/fin.py fin2 && bash rulebt/push.sh rule-bt-fin
