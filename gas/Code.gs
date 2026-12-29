@@ -1,5 +1,5 @@
 /**
- * LINE 股票檔案小幫手 v2.28（v2.28 抓取器雙開：公司電腦為主、家裡電腦備援（role=backup），公司停超過 5 分鐘才讓家裡接手；v2.27 爬蟲看門狗：爬蟲 15 分鐘沒回報或被登出 → LINE 通知、恢復再通知；公司電腦看門狗用 action=health 問狀況；訊息裡的 Edge 改成 Chrome；v2.24（v2.24 整合報告加入「產能與折舊」：產能開出時間表、折舊佔毛利、新產能折舊推估、擴產損益兩平；v2.20 報告不再卡在待抓取：常開電腦沒開或優分析被登出時，自動改由雲端寫（沿用最近一份小助理＋網路最新資料）；v2.19 報告提速：小助理抓好（或美股／產業工作建立）就用 API 立刻叫雲端寫報告，不再等整點排程；v2.18 省額度：選股自動報告與每日名單推播預設關閉、小助理抓好不再單獨推播（併入報告完成通知）；v2.17 選股網站超額利潤階段；v2.16 選股網站：個股法人預估／小助理／我的關注；v2.15 報告加入供應鏈順序、上下修性質、EPS 時間軸；同步上修雷達；v2.14 主程式放 GitHub，由啟動程式載入；v2.13 一鍵更新：GitHub＋Apps Script＋竄改猴；v2.12 X 長文抓全文＋圖片文字、存檔後自我檢查完整度；v2.11 連結不再卡住沒回應、額度查詢；v2.10 自動報告標示來源＋可關閉；v2.9 股號一律附股名、筆記判斷修正與一鍵改；v2.8 清單裡沒有的股號即時查證交所；v2.7 指令可打股名；補齊上櫃股票清單；v2.6 提高連結判斷準確率＋分錯了一鍵改；v2.5 一則多檔股票的整理自動拆到各公司；v2.4 圖片／PDF 用文字辨識判斷股票；v2.3 文字筆記 memo 自動歸檔；v2.2 報告改為決策卡＋證據的精簡版；v2.1 報告加入超額利潤期判斷；v2.0 美股：歸檔＋整合報告；小助理更新重點：追蹤推播 08:30／21:00、雷達、歷史紀錄）
+ * LINE 股票檔案小幫手 v2.29（v2.29 報告只由公司電腦抓：認編號 MAIN_PC，其他電腦來要工作一律不給、也不算報到；公司被登出是正常的，不再推播，只在有報告或你在公司打開時登入；v2.27 爬蟲看門狗：爬蟲 15 分鐘沒回報或被登出 → LINE 通知、恢復再通知；公司電腦看門狗用 action=health 問狀況；訊息裡的 Edge 改成 Chrome；v2.24（v2.24 整合報告加入「產能與折舊」：產能開出時間表、折舊佔毛利、新產能折舊推估、擴產損益兩平；v2.20 報告不再卡在待抓取：常開電腦沒開或優分析被登出時，自動改由雲端寫（沿用最近一份小助理＋網路最新資料）；v2.19 報告提速：小助理抓好（或美股／產業工作建立）就用 API 立刻叫雲端寫報告，不再等整點排程；v2.18 省額度：選股自動報告與每日名單推播預設關閉、小助理抓好不再單獨推播（併入報告完成通知）；v2.17 選股網站超額利潤階段；v2.16 選股網站：個股法人預估／小助理／我的關注；v2.15 報告加入供應鏈順序、上下修性質、EPS 時間軸；同步上修雷達；v2.14 主程式放 GitHub，由啟動程式載入；v2.13 一鍵更新：GitHub＋Apps Script＋竄改猴；v2.12 X 長文抓全文＋圖片文字、存檔後自我檢查完整度；v2.11 連結不再卡住沒回應、額度查詢；v2.10 自動報告標示來源＋可關閉；v2.9 股號一律附股名、筆記判斷修正與一鍵改；v2.8 清單裡沒有的股號即時查證交所；v2.7 指令可打股名；補齊上櫃股票清單；v2.6 提高連結判斷準確率＋分錯了一鍵改；v2.5 一則多檔股票的整理自動拆到各公司；v2.4 圖片／PDF 用文字辨識判斷股票；v2.3 文字筆記 memo 自動歸檔；v2.2 報告改為決策卡＋證據的精簡版；v2.1 報告加入超額利潤期判斷；v2.0 美股：歸檔＋整合報告；小助理更新重點：追蹤推播 08:30／21:00、雷達、歷史紀錄）
  * ------------------------------------------------------------
  * v1.0 功能：把 PDF 轉傳給 LINE bot → 自動判斷股票／產業 → 重新命名
  *            → 存進 Google 雲端對應資料夾（沒有就自動建立）→ LINE 回報
@@ -90,13 +90,15 @@ function doPost(e) {
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.key && p.action !== 'health' && checkScrapeKey(p)) prop(isBackup(p) ? 'BK_SEEN' : 'LAST_SEEN', String(Date.now()));   // v2.20 常開電腦有沒有連線（不管有沒有登入優分析）；v2.27 看門狗的問候不算
+  if (p.key && p.action !== 'health' && checkScrapeKey(p) && isMain(p)) prop('LAST_SEEN', String(Date.now()));   // v2.20 常開電腦有沒有連線（不管有沒有登入優分析）；v2.27 看門狗的問候不算
   if (p.action === 'health') return json(watchdogHealth(p));          // v2.27 公司電腦看門狗問爬蟲狀況
   if (p.action === 'nextJob') return json(scraperNextJob(p)); // 竄改猴取件
   if (p.action === 'nextReport') return json(runnerNextReport(p)); // Windows 小程式領報告工作
   if (p.action === 'pack') return json(runnerPack(p));             // 指定股票的資料包（Gemini 測試用）
   if (p.action === 'holdings') return json(holdingsForCheck(p));    // v1.8 選股系統取持股做賣出檢查
   if (p.action === 'uaAlert') return json(uaAlert(p));              // v1.9.1 常開電腦的優分析被登出
+  if (p.action === 'setMain') return json(setMainPc(p));            // v2.29 指定哪一台是抓報告的主力電腦
+  if (p.action === 'uaLog') return json(uaLog(p));                  // v2.29 主力電腦的登入／登出紀錄
   if (p.action === 'hasJob') return json(hasJobForScraper(p));      // v1.9.2 有沒有報告工作在等（不領工作）
   if (p.action === 'file') return runnerFile(p);                   // 下載單一檔案（base64 純文字）
   if (p.action === 'sigIn') return json(sigIn(p));                 // v2.25 論點訊號週檢查（Gemini 版）取名單＋追蹤清單
@@ -1002,10 +1004,11 @@ function requestReport(input, uid, force, note) {
     '② Claude 整合法人報告（常開電腦約 10 分鐘；電腦離線時雲端排程一小時內補上）',
     '完成後只推一則訊息：整合報告＋小助理原文連結一起給你。'];
   const lastPoll = Number(prop('LAST_POLL') || 0);
-  if (Date.now() - lastPoll > 3 * 60 * 1000 && backupTime('BK_POLL') > Date.now() - 5 * 60 * 1000) {
-    lines.push('', 'ℹ️ 公司電腦目前抓不到小助理（' + scraperDownReason() + '），會由家裡電腦接手，可能晚幾分鐘。');   // v2.28
+  const seenAgo = Date.now() - Number(prop('LAST_SEEN') || 0);
+  if (Date.now() - lastPoll > 3 * 60 * 1000 && seenAgo < 5 * 60 * 1000 && prop('MAIN_CAN') !== '0') {   // v2.29 公司電腦有開，只是登出中
+    lines.push('', 'ℹ️ 公司電腦會先自動登入優分析再抓，大約晚 2 分鐘。你手機或家裡如果正開著優分析，會被登出，抓完再登入就好。');
   } else if (Date.now() - lastPoll > 3 * 60 * 1000) {
-    lines.push('', 'ℹ️ 常開電腦目前抓不到小助理（' + scraperDownReason() + '）。不用處理：' + FALLBACK_MIN + ' 分鐘內會自動改由雲端寫，沿用最近一份小助理＋網路最新資料。');
+    lines.push('', 'ℹ️ 公司電腦目前抓不到小助理（' + scraperDownReason() + '）。不用處理：會自動改由雲端寫，沿用最近一份小助理＋網路最新資料。');
   }
   try { quickFallback(); } catch (e) {}   // v2.20 電腦早就離線 → 立刻改雲端，不用等
   return text(lines.join('\n'));
@@ -1035,9 +1038,10 @@ function jobProgressText() {
     return line;
   });
   const lastPoll = Number(prop('LAST_POLL') || 0);
-  out.push('', '抓取腳本最後回報：' + (lastPoll ? Utilities.formatDate(new Date(lastPoll), TZ, 'MM/dd HH:mm:ss') : '從未'));
-  const bkSeen = Number(prop('BK_SEEN') || 0);
-  if (bkSeen) out.push('家裡備援最後回報：' + Utilities.formatDate(new Date(bkSeen), TZ, 'MM/dd HH:mm'));
+  const lastSeen = Number(prop('LAST_SEEN') || 0), inNow = Date.now() - lastPoll < 5 * 60 * 1000;
+  out.push('', '公司電腦：' + (Date.now() - lastSeen > 5 * 60 * 1000 ? '沒在跑（最後 ' + wdFmt(lastSeen) + '）' : inNow ? '正常，已登入優分析' : prop('MAIN_CAN') === '0' ? '⚠️ 已登出，而且沒辦法自動登入（請檢查存的帳密）' : '正常，目前登出中（有報告會自己登入）'));
+  const lg = safeJson(prop('UA_LOG')).l || [];
+  if (lg.length) out.push('最近登入紀錄：\n' + lg.slice(-4).reverse().map(function (x) { return '・' + wdFmt(x[0]) + ' ' + (UA_LOG_TEXT[x[1]] || x[1]); }).join('\n'));
   const lastWd = Number(prop('LAST_WD') || 0);
   out.push('公司電腦看門狗最後回報：' + (lastWd ? Utilities.formatDate(new Date(lastWd), TZ, 'MM/dd HH:mm') : '還沒裝'));
   return out.join('\n');
@@ -1051,9 +1055,8 @@ function checkScrapeKey(p) {
 
 function scraperNextJob(p) {
   if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
-  const bk = isBackup(p);
-  prop(bk ? 'BK_POLL' : 'LAST_POLL', String(Date.now()));
-  if (bk && (mainAlive('LAST_POLL') || backupResting())) return { ok: true, job: null, standby: true };   // v2.28 公司有在跑 → 備援不動作
+  if (!isMain(p)) return { ok: true, job: null, standby: true, notMain: true };   // v2.29 只有主力電腦領得到
+  prop('LAST_POLL', String(Date.now()));
   if (prop('ACTIVE_JOBS') !== '1') return { ok: true, job: null };
 
   const lock = LockService.getScriptLock();
@@ -1068,11 +1071,10 @@ function scraperNextJob(p) {
       if (j.note.indexOf('重派') < 0) { setJob(sh, j.row, { status: '待抓取', note: '逾時重派' }); j.status = '待抓取'; }
       else { setJob(sh, j.row, { status: '失敗', note: '抓取逾時兩次' }); j.status = '失敗'; pushJob(j, [text('❌ ' + j.code + ' ' + j.name + ' 抓取逾時兩次，已取消。請確認公司電腦 Chrome 上的優分析頁面正常後再傳一次「報告 ' + j.code + '」。')]); }
     });
-    if (bk && rows.some(function (j) { return j.status === '抓取中'; })) return { ok: true, job: null, standby: true };   // v2.28 另一台正在抓（抓的時候不會報到）→ 不插隊，免得搶登入
     const job = rows.filter(function (j) { return j.status === '待抓取'; })[0];
     if (!job) return { ok: true, job: null };
     setJob(sh, job.row, { status: '抓取中' });
-    return { ok: true, job: { id: job.id, code: job.code, name: job.name, prompts: UA_PROMPTS, productId: UA_PRODUCT_ID } };
+    return { ok: true, job: { id: job.id, code: job.code, name: job.name, prompts: UA_PROMPTS, productId: UA_PRODUCT_ID, wait: loginWait([job]) } };
   } finally {
     lock.releaseLock();
   }
@@ -1080,8 +1082,7 @@ function scraperNextJob(p) {
 
 function scraperSubmit(p, body) {
   if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
-  const bk = isBackup(p);
-  prop(bk ? 'BK_POLL' : 'LAST_POLL', String(Date.now()));
+  if (isMain(p) && !body.toCloud) prop('LAST_POLL', String(Date.now()));
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -1092,10 +1093,8 @@ function scraperSubmit(p, body) {
 
     if (body.error || !body.markdown) {
       const reason = body.error === 'AUTH' ? '優分析登入過期，請在公司電腦的 Chrome 重新登入' : String(body.error || '沒有抓到任何內容');
-      if (bk) {   // v2.28 備援沒抓到不算失敗：備援休息 1 小時，工作放回去，公司有開就公司抓，沒開就改雲端寫
-        prop('BK_REST', String(Date.now()));
-        setJob(sh, job.row, { status: '待抓取', note: (job.note ? job.note + '；' : '') + '家裡備援沒抓到（' + reason + '）' });
-        fallbackToCloud(sh, jobRows(sh));
+      if (body.toCloud) {   // v2.29 登入不了不算失敗：直接改由雲端寫，不讓報告卡住
+        setJob(sh, job.row, { status: '已抓取', note: (job.note ? job.note + '；' : '') + OFFLINE_NOTE + '（' + reason + '）' });
         try { kickReport(); } catch (e) { console.warn('立即寫報告失敗：' + e); }
         return { ok: true };
       }
@@ -1770,8 +1769,8 @@ function scraperDownReason() {
 
 function fallbackToCloud(sh, rows) {
   const seen = Number(prop('LAST_SEEN') || 0), poll = Number(prop('LAST_POLL') || 0);
-  const scraperDown = Date.now() - Math.max(poll, backupTime('BK_POLL')) > 5 * 60 * 1000;   // 最近 5 分鐘沒有「已登入」的取件（v2.28 家裡備援也算）
-  const pcOffline = Date.now() - Math.max(seen, backupTime('BK_SEEN')) > FALLBACK_MIN * 60 * 1000;        // 兩台都 10 分鐘完全沒連線 → 不用等
+  const scraperDown = Date.now() - poll > 5 * 60 * 1000;   // 最近 5 分鐘沒有「已登入」的取件
+  const pcOffline = Date.now() - seen > FALLBACK_MIN * 60 * 1000 || prop('MAIN_CAN') === '0';        // 電腦已經 10 分鐘完全沒連線，或登出了又不能自動登入 → 不用等
   rows.forEach(function (j) {
     const waitMin = j.created ? (Date.now() - j.created.getTime()) / 60000 : 999;
     const stuck = (j.status === '待抓取' && scraperDown && (pcOffline || waitMin >= FALLBACK_MIN)) ||
@@ -3496,41 +3495,55 @@ function digestMessages(uid, kind) {
 // ===== v1.9.1 常開電腦的優分析被登出 → LINE 提醒（每天最多一次）=====
 function hasJobForScraper(p) {
   if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
-  const bk = isBackup(p);
-  // v2.28 備援問這個是為了決定要不要自動登入：公司電腦還活著（會自己登入）就回「沒有」，免得兩台互踢
-  // mainUp＝公司電腦在跑而且有登入：備援手上抓到一半的那份要交回去，不要再登入
-  if (bk && (mainAlive('LAST_SEEN') || mainAlive('LAST_POLL') || backupResting())) return { ok: true, jobs: 0, standby: true, mainUp: mainAlive('LAST_POLL') };
+  if (!isMain(p)) return { ok: true, jobs: 0, standby: true, notMain: true };
+  if (p.can !== undefined) prop('MAIN_CAN', p.can === '0' ? '0' : '1');   // 會問這個＝目前登出中；can＝能不能自己登入
   if (prop('ACTIVE_JOBS') !== '1') return { ok: true, jobs: 0 };
-  const rows = jobRows(getJobSheet());
-  if (bk && rows.some(function (j) { return j.status === '抓取中'; })) return { ok: true, jobs: 0, standby: true };
-  return { ok: true, jobs: rows.filter(function (j) { return j.status === '待抓取'; }).length };
+  const jobs = jobRows(getJobSheet()).filter(function (j) { return j.status === '待抓取'; });
+  return { ok: true, jobs: jobs.length, wait: loginWait(jobs) };
 }
 
-// ===== v2.28 抓取器雙開：公司電腦（主要）＋家裡電腦（備援，網址帶 role=backup）=====
-// 優分析一次只能一處登入，所以同一時間只有一台會讀。備援的報到記在 BK_SEEN／BK_POLL，不會蓋掉公司的 LAST_SEEN／LAST_POLL，看門狗才看得準。
-const MAIN_ALIVE_MIN = 5;      // 公司電腦超過 5 分鐘沒報到，備援才接手
-const BK_REST_MIN = 60;        // 備援抓失敗一次就休息 1 小時
-function isBackup(p) { return !!p && p.role === 'backup'; }
-function mainAlive(k) { return Date.now() - Number(prop(k) || 0) < MAIN_ALIVE_MIN * 60000; }
-function backupResting() { return Date.now() - Number(prop('BK_REST') || 0) < BK_REST_MIN * 60000; }
-function backupTime(k) { return backupResting() ? 0 : Number(prop(k) || 0); }   // 備援休息中就當作不在線
+// ===== v2.29 報告只由一台「主力電腦」（公司）抓 =====
+// 優分析一次只能一處登入。主力電腦只在「有報告」或「使用者在那台打開優分析」時登入；其他電腦、手機純粹用來看，不會被定時擠掉。
+// MAIN_PC＝主力電腦的編號（抓取器 v1.13 起每台自己產生，網址帶 pc=）。還沒指定時沿用舊行為。
+function isMain(p) { const m = prop('MAIN_PC'); return m ? p.pc === m : p.role !== 'backup' && p.role !== 'view'; }
+function setMainPc(p) {
+  if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
+  if (!/^[a-z0-9]{6,12}$/.test(String(p.pc || ''))) return { ok: false, error: 'bad pc' };
+  prop('MAIN_PC', p.pc);
+  return { ok: true, main: p.pc };
+}
+// 自己要的報告：馬上登入。別人要的：先通知你，3 分鐘後才登入（你可能正在手機上看）
+function loginWait(jobs) {
+  const me = prop('ALLOWED_USER_ID');
+  return jobs.some(function (j) { return j.requesters.length && j.requesters.indexOf(me) < 0; }) ? 180 : 0;
+}
+const UA_LOG_TEXT = { logout: '被登出（在別的地方登入，或到期）', login_report: '自動登入：有報告要抓', login_open: '自動登入：你在公司打開優分析', login_manual: '手動登入', login_fail: '⚠️ 自動登入沒成功' };
+function uaLog(p) {
+  if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
+  if (!isMain(p) || !UA_LOG_TEXT[p.what]) return { ok: true, skipped: true };
+  const o = safeJson(prop('UA_LOG')), l = o.l || [];
+  l.push([Date.now(), p.what]);
+  prop('UA_LOG', JSON.stringify({ l: l.slice(-20) }));
+  if (p.what === 'login_fail' && prop('UA_FAIL_ALERT') !== today()) {
+    prop('UA_FAIL_ALERT', today());
+    push([text('⚠️ 公司電腦自動登入優分析沒有成功，可能是密碼改了。\n請在公司 Chrome 的竄改猴選單重新「設定優分析自動登入」。這段時間的報告會改由雲端寫。')]);
+  }
+  return { ok: true };
+}
 
 function uaAlert(p) {
   if (!checkScrapeKey(p)) return { ok: false, error: 'bad key' };
-  if (isBackup(p) && p.what === 'relogin') { push([text('🔑 有報告在等，公司電腦沒在跑，改由家裡電腦接手。\n3 分鐘後家裡會自動登入優分析；你其他裝置上的優分析可能會被登出。')]); return { ok: true }; }
-  if (isBackup(p)) return { ok: true, skipped: true };   // v2.28 備援平常被登出是正常的，不通知
-  if (p.what === 'relogin') { push([text('🔑 有報告在等，但常開電腦的優分析被登出了。\n3 分鐘後會自動重新登入；你其他裝置上的優分析可能會被登出。')]); return { ok: true }; }
-  if (p.what === 'loggedin') { if (prop('UA_LOGOUT_ALERT') === today()) push([text('✅ 常開電腦的優分析已自動重新登入，漏掉的小助理更新會自動補回。')]); return { ok: true }; }
-  if (prop('UA_LOGOUT_ALERT') === today()) return { ok: true, skipped: true };
-  prop('UA_LOGOUT_ALERT', today());
-  push([text('⚠️ 常開電腦上的優分析被登出了（可能是你在別的裝置登入）。\n在重新登入之前：「報告」抓不到小助理、小助理更新也會暫停收集。\n半夜 00:30～07:30 會自動重新登入（有設定帳號密碼的話）；白天有報告在等時，會先通知你再登入。重新登入後會自動補回漏掉的更新。')]);
+  if (!isMain(p) || p.what !== 'relogin') return { ok: true, skipped: true };   // v2.29 被登出是正常的，不再推播
+  const jobs = jobRows(getJobSheet()).filter(function (j) { return j.status === '待抓取' || j.status === '抓取中'; });
+  if (!loginWait(jobs)) return { ok: true, skipped: true };                      // 自己要的報告，回覆裡已經講過會登入，不再多推一則
+  push([text('🔑 其他成員要了一份報告，3 分鐘後公司電腦會登入優分析去抓。\n你手機或家裡如果正開著優分析，到時會被登出，抓完再登入就好。')]);
   return { ok: true };
 }
 
 
 // ===== v2.27 爬蟲看門狗 =====
 // 爬蟲（竄改猴）每 20 秒會來 nextJob 報到 → LAST_SEEN（電腦＋分頁活著）、LAST_POLL（而且優分析有登入）。
-// v2.28 這兩個只算公司電腦；家裡備援另外記在 BK_SEEN／BK_POLL。
+// v2.29 只有主力電腦（MAIN_PC）的報到才算。
 // 公司電腦上的看門狗（pc/ua_watchdog.py）每 5 分鐘來 action=health 問一次 → LAST_WD；分頁沒報到就自動把優分析開回來。
 // 這裡每 10 分鐘（checkReports）檢查：超過 15 分鐘沒報到 → LINE 通知一次；恢復 → 再通知一次。
 // 同一種問題一天最多通知一次；23:00～07:00 不推播，07:00 還沒好才通知。
@@ -3554,7 +3567,7 @@ function scraperWatchdog() {
   const t = Date.now(), lim = WD_DOWN_MIN * 60000;
   const seen = Number(prop('LAST_SEEN') || 0), poll = Number(prop('LAST_POLL') || 0), wd = Number(prop('LAST_WD') || 0);
   if (!seen && !poll) return;                                   // 從來沒裝過爬蟲
-  const state = t - seen > lim ? 'offline' : (t - poll > lim ? 'loggedout' : 'ok');
+  const state = t - seen > lim ? 'offline' : (t - poll > lim && prop('MAIN_CAN') === '0' ? 'loggedout' : 'ok');   // v2.29 登出但能自己登入＝正常
   const w = wdState();
   const msgs = [];
   if (state !== (w.state || 'ok')) {
@@ -3575,10 +3588,10 @@ function scraperWatchdog() {
           (pcAlive
             ? '公司電腦有開，看門狗已試著把優分析分頁開回來 ' + (w.restarts || 0) + ' 次，還沒恢復。可能是 Chrome 卡住或優分析打不開，方便時看一下公司電腦的 Chrome。'
             : '公司電腦的看門狗也沒回報（最後 ' + wdFmt(wd) + '），可能是電腦關機、Windows 登出或斷網。') +
-          '\n這段時間傳「報告」會自動改由' + (t - backupTime('BK_SEEN') < lim ? '家裡電腦抓，抓不到再由雲端寫' : '雲端寫') + '。恢復時會再通知你。');
+          '\n這段時間傳「報告」會自動改由雲端寫。恢復時會再通知你。');
         w.alerted = true;
-      } else if (prop('UA_LOGOUT_ALERT') !== today()) {        // 爬蟲自己今天已經通知過登出，就不重複
-        msgs.push('⚠️ 公司電腦的 Chrome 有開，但優分析已經登出超過 ' + WD_DOWN_MIN + ' 分鐘。\n半夜 00:30～07:30 會自動重新登入；白天有報告在等時會先通知你再登入。恢復時會再通知你。');
+      } else if (prop('UA_FAIL_ALERT') !== today()) {        // 今天已經通知過登入失敗，就不重複
+        msgs.push('⚠️ 公司電腦的優分析登出了，而且沒有存自動登入的帳密（或連續失敗 3 次），報告會改由雲端寫。\n請在公司 Chrome 的竄改猴選單「設定優分析自動登入」。');
         w.alerted = true;
       }
       if (w.alerted) w.day[state] = today();
@@ -4355,7 +4368,7 @@ function fetchXPostFull(url) {
 
 
 // v2.14 一鍵更新改由「啟動程式」（Apps Script 裡的 Code.gs）負責；這份主程式放在 GitHub 的 gas/Code.gs
-const APP_VERSION = 'v2.28';
+const APP_VERSION = 'v2.29';
 
 // ===== v2.13 清理暫存屬性（指令碼屬性超過 50 個時，畫面會變唯讀）=====
 function cleanupProps() {
